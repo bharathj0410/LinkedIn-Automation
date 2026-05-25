@@ -3,7 +3,7 @@
 Scrapes companies filtered by:
 - **Headcount** > 500 employees
 - **Revenue** > 300 crores INR (~$36M USD)
-- **Region** = North India (Delhi, Haryana, Punjab, Rajasthan, UP, Uttarakhand, HP, J&K, Ladakh, Chandigarh)
+- **Region** = All India (all 28 states + 8 union territories)
 
 Works with both **LinkedIn Sales Navigator** (recommended — has revenue filter) and regular **LinkedIn** (headcount + location only).
 
@@ -46,8 +46,8 @@ python scraper.py
 
 | File | Description |
 |------|-------------|
-| `companies_north_india.xlsx` | Main Excel output |
-| `companies_north_india.csv` | CSV backup |
+| `companies_india.xlsx` | Main Excel output |
+| `companies_india.csv` | CSV backup |
 | `scraper.log` | Full log of the run |
 
 ---
@@ -59,7 +59,7 @@ python scraper.py
 | `CHROME_DEBUG_PORT` | `9222` | Port Chrome is debugged on |
 | `MIN_HEADCOUNT` | `500` | Minimum employees |
 | `MIN_REVENUE_CRORES` | `300` | Minimum revenue (INR crores) |
-| `NORTH_INDIA_REGIONS` | 10 states | Regions to include |
+| `NORTH_INDIA_REGIONS` | All 36 states/UTs | Regions to include |
 | `MAX_PAGES` | `None` | Page limit (`None` = all pages) |
 | `PAGE_DELAY_SECONDS` | `3` | Delay between page loads |
 

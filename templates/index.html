@@ -173,6 +173,18 @@
     .revenue-badge   { background: #dcfce7; color: #15803d; font-size: .72rem; padding: 3px 9px; border-radius: 20px; font-weight: 500; white-space: nowrap; }
     .revenue-na      { background: #f1f5f9; color: #94a3b8; font-size: .72rem; padding: 3px 9px; border-radius: 20px; font-style: italic; white-space: nowrap; }
 
+    /* ── Get Details button ── */
+    .btn-get-details {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 6px; border: 1px solid #0a66c2;
+      background: #fff; color: #0a66c2; font-size: .72rem; font-weight: 500;
+      cursor: pointer; white-space: nowrap; transition: all .15s;
+    }
+    .btn-get-details:hover:not(:disabled) { background: #0a66c2; color: #fff; }
+    .btn-get-details:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-get-details.done { border-color: #16a34a; color: #16a34a; background: #f0fdf4; }
+    .btn-get-details.error { border-color: #dc2626; color: #dc2626; background: #fef2f2; }
+
     /* ── Status action badges ── */
     .status-btn {
       border: none; border-radius: 20px; font-size: .72rem; font-weight: 600;
@@ -255,6 +267,23 @@
   <div class="filter-panel">
     <div class="fp-title"><i class="fa fa-sliders me-1"></i> Scraper Filters</div>
 
+    <!-- LinkedIn Search URL (optional override) -->
+    <div class="mb-3">
+      <label style="display:flex;align-items:center;gap:6px;">
+        <i class="fa fa-link" style="font-size:.75rem;opacity:.7;"></i>
+        LinkedIn Search URL
+        <span style="font-size:.65rem;font-weight:400;opacity:.55;">(optional)</span>
+      </label>
+      <input type="url" id="cfgSearchUrl" class="form-control form-control-sm"
+             value="{{ cfg.custom_search_url or '' }}"
+             placeholder="Paste filtered LinkedIn search URL here…"
+             style="font-size:.72rem;">
+      <div style="font-size:.67rem;color:rgba(255,255,255,.4);margin-top:4px;line-height:1.4;">
+        Set filters on LinkedIn, copy the URL, paste above.<br>
+        When set, <em>Regions</em> below are ignored.
+      </div>
+    </div>
+
     <!-- Headcount -->
     <div class="mb-3">
       <label>Min Headcount (employees)</label>
@@ -306,30 +335,51 @@
       </div>
 
       {% for zone, states in region_groups.items() %}
+      {% set zone_idx = loop.index %}
       <div class="zone-block mb-2">
-        <!-- Zone header -->
-        <div class="zone-header d-flex align-items-center justify-content-between"
-             onclick="toggleZone('zone-{{ loop.index }}')"
-             style="cursor:pointer;padding:5px 8px;background:rgba(255,255,255,.08);border-radius:6px;margin-bottom:4px;">
-          <div style="font-size:.73rem;font-weight:600;color:rgba(255,255,255,.9);">
-            <input type="checkbox" class="zone-cb me-1" data-zone="zone-{{ loop.index }}"
-                   onclick="event.stopPropagation();toggleZoneCheck(this,'zone-{{ loop.index }}')" />
-            {{ zone }}
+        <!--
+          Zone header — two independent click targets, side by side:
+          [checkbox]  [zone name + count + arrow ▸ expand/collapse]
+          The checkbox and the expand/collapse area are siblings, NOT nested,
+          so there is zero event-propagation conflict between them.
+        -->
+        <div class="zone-header d-flex align-items-center gap-2"
+             style="padding:5px 8px;background:rgba(255,255,255,.08);border-radius:6px;margin-bottom:4px;">
+
+          <!-- ① Zone checkbox — select / deselect ALL states in this zone -->
+          <input type="checkbox" class="zone-cb"
+                 data-zone="zone-{{ zone_idx }}"
+                 onchange="toggleZoneCheck(this,'zone-{{ zone_idx }}')"
+                 style="width:14px;height:14px;cursor:pointer;flex-shrink:0;accent-color:#70b5f9;" />
+
+          <!-- ② Expand / collapse click area (zone name + count badge + arrow) -->
+          <div class="d-flex align-items-center justify-content-between flex-grow-1"
+               onclick="toggleZone('zone-{{ zone_idx }}')"
+               style="cursor:pointer;min-width:0;">
+            <span style="font-size:.73rem;font-weight:600;color:rgba(255,255,255,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ zone }}</span>
+            <div class="d-flex align-items-center gap-2" style="flex-shrink:0;margin-left:6px;">
+              <span class="zone-count" id="zc-zone-{{ zone_idx }}"
+                    style="font-size:.63rem;color:rgba(255,255,255,.4);min-width:28px;text-align:right;"></span>
+              <i class="fa fa-chevron-down zone-arrow" id="arrow-zone-{{ zone_idx }}"
+                 style="font-size:.6rem;color:rgba(255,255,255,.5);transition:transform .2s;"></i>
+            </div>
           </div>
-          <i class="fa fa-chevron-down zone-arrow" id="arrow-zone-{{ loop.index }}" style="font-size:.6rem;color:rgba(255,255,255,.5);transition:transform .2s;"></i>
         </div>
-        <!-- State checkboxes -->
-        <div id="zone-{{ loop.index }}" class="zone-states" style="display:none;padding:4px 8px 2px 12px;">
+
+        <!-- State checkboxes (collapsed by default; user expands as needed).
+             All state inputs use zone_idx (the OUTER loop counter) for data-zone,
+             NOT loop.index which inside the inner loop refers to the state's own
+             position within the zone and would cause wrong grouping. -->
+        <div id="zone-{{ zone_idx }}" class="zone-states"
+             style="display:none;padding:4px 8px 6px 28px;">
           {% for state in states %}
           <label style="display:flex;align-items:center;gap:6px;font-size:.73rem;cursor:pointer;margin-bottom:3px;color:rgba(255,255,255,.75);">
             <input type="checkbox" class="region-cb" value="{{ state }}"
-                   data-zone="zone-{{ loop.index }}"
+                   data-zone="zone-{{ zone_idx }}"
                    {% if state in cfg.regions %}checked{% endif %} />
             {{ state }}
           </label>
           {% endfor %}
-          <button onclick="selectZone('zone-{{ loop.index }}',true)"  class="btn btn-sm me-1" style="font-size:.63rem;padding:1px 7px;background:rgba(255,255,255,.08);color:#fff;margin-top:3px;">All</button>
-          <button onclick="selectZone('zone-{{ loop.index }}',false)" class="btn btn-sm"      style="font-size:.63rem;padding:1px 7px;background:rgba(255,255,255,.08);color:#fff;margin-top:3px;">None</button>
         </div>
       </div>
       {% endfor %}
@@ -365,7 +415,7 @@
     <div>
       <h2>Company Intelligence</h2>
       <div style="font-size:.78rem;color:var(--muted);margin-top:2px;">
-        North India &bull; Headcount &gt; 500 &bull; Revenue &gt; 300 Crores
+        All India &bull; Headcount &gt; 500 &bull; Revenue &gt; 300 Crores
       </div>
     </div>
     <div class="d-flex align-items-center gap-2">
@@ -595,14 +645,16 @@ function showError(msg) {
 
 function getFilters() {
   const regions = [...document.querySelectorAll('.region-cb:checked')].map(cb => cb.value);
-  const revenueMax   = parseInt(document.getElementById('cfgRevenueMax').value) || null;
-  const pullAll      = document.getElementById('chkPullAll')?.checked;
-  const maxCompanies = pullAll ? null : (parseInt(document.getElementById('cfgMaxCompanies').value) || null);
+  const revenueMax     = parseInt(document.getElementById('cfgRevenueMax').value) || null;
+  const pullAll        = document.getElementById('chkPullAll')?.checked;
+  const maxCompanies   = pullAll ? null : (parseInt(document.getElementById('cfgMaxCompanies').value) || null);
+  const customSearchUrl = (document.getElementById('cfgSearchUrl')?.value || '').trim();
   return {
     min_headcount:      parseInt(document.getElementById('cfgHeadcount').value)  || 500,
     min_revenue_crores: parseInt(document.getElementById('cfgRevenueMin').value) || 0,
     max_revenue_crores: revenueMax,
     max_companies:      maxCompanies,
+    custom_search_url:  customSearchUrl,
     regions,
   };
 }
@@ -651,31 +703,38 @@ function toggleZone(zoneId) {
   const el    = document.getElementById(zoneId);
   const arrow = document.getElementById('arrow-' + zoneId);
   const open  = el.style.display === 'block';
-  el.style.display    = open ? 'none' : 'block';
+  el.style.display      = open ? 'none' : 'block';
   arrow.style.transform = open ? '' : 'rotate(180deg)';
 }
 
+// Called from onchange on the zone-level checkbox.
+// Uses onchange (not onclick) so there is no event propagation issue —
+// the checkbox and the expand/collapse div are siblings, not nested.
 function toggleZoneCheck(cb, zoneId) {
   selectZone(zoneId, cb.checked);
+  // Auto-expand the zone so the user can see the states they just toggled.
+  const el = document.getElementById(zoneId);
+  if (el && el.style.display !== 'block') toggleZone(zoneId);
 }
 
+// Sync zone-level checkboxes AND update the "X/N" count badges.
 function syncZoneCheckboxes() {
   document.querySelectorAll('.zone-cb').forEach(zoneCb => {
-    const zoneId = zoneCb.dataset.zone;
-    const states = document.querySelectorAll(`.region-cb[data-zone="${zoneId}"]`);
+    const zoneId  = zoneCb.dataset.zone;
+    const states  = document.querySelectorAll(`.region-cb[data-zone="${zoneId}"]`);
+    const total   = states.length;
     const checked = [...states].filter(s => s.checked).length;
-    zoneCb.checked       = checked === states.length;
-    zoneCb.indeterminate = checked > 0 && checked < states.length;
+    zoneCb.checked       = total > 0 && checked === total;
+    zoneCb.indeterminate = checked > 0 && checked < total;
+    // Update count badge
+    const badge = document.getElementById('zc-' + zoneId);
+    if (badge) badge.textContent = total > 0 ? `${checked}/${total}` : '';
   });
 }
 
-// Auto-expand zones that have checked states on page load
-function expandCheckedZones() {
-  document.querySelectorAll('.zone-cb').forEach(zoneCb => {
-    const zoneId = zoneCb.dataset.zone;
-    const states = document.querySelectorAll(`.region-cb[data-zone="${zoneId}"]`);
-    if ([...states].some(s => s.checked)) toggleZone(zoneId);
-  });
+// On page load: sync checkboxes and count badges WITHOUT auto-expanding any zone.
+// Zones start collapsed so the sidebar is not overwhelming; users expand as needed.
+function initRegionFilter() {
   syncZoneCheckboxes();
 }
 
@@ -880,11 +939,23 @@ function buildTable(rows, columns) {
       tr.appendChild(td);
     });
 
-    // Status action column (last)
+    // Status + Get Details column (last)
     const tdStatus = document.createElement('td');
     const companyKey = (row['Company Name'] || row['LinkedIn URL'] || String(idx)).trim();
     ROW_KEY_MAP[idx] = companyKey;
-    tdStatus.innerHTML = buildStatusSelect(companyKey, idx);
+    const linkedinUrl = (row['LinkedIn URL'] || '').split('?')[0].replace(/\/$/, '');
+    const alreadyEnriched = !!(row['Revenue'] || row['HR1_Name']);
+    tdStatus.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        ${buildStatusSelect(companyKey, idx)}
+        ${linkedinUrl ? `<button class="btn-get-details${alreadyEnriched ? ' done' : ''}"
+            data-url="${linkedinUrl}"
+            onclick="getDetails(this)"
+            title="Fetch headcount, revenue &amp; HR contacts">
+          <i class="fa ${alreadyEnriched ? 'fa-check' : 'fa-magnifying-glass-chart'}"></i>
+          ${alreadyEnriched ? 'Re-fetch' : 'Get Details'}
+        </button>` : ''}
+      </div>`;
     tr.appendChild(tdStatus);
     body.appendChild(tr);
   });
@@ -1204,7 +1275,10 @@ function _pollLinkedInStatus() {
 
 function runScraper() {
   const filters = getFilters();
-  if (!filters.regions.length) { alert('Please select at least one region.'); return; }
+  if (!filters.custom_search_url && !filters.regions.length) {
+    alert('Please either paste a LinkedIn Search URL or select at least one region.');
+    return;
+  }
   clearLog();
   setRunStatus('running');
   showTab('logs');   // auto-switch to debug logs tab
@@ -1224,6 +1298,101 @@ function stopScraper() {
     appendLog([data.message || data.error]);
     setRunStatus('idle');
   });
+}
+
+// ── Get Details (single-company enrichment) ───────────────────────────────────
+
+// Track which button is currently enriching so we can update it after reload
+let _enrichingUrl = '';
+
+async function getDetails(btn) {
+  const linkedinUrl = btn.dataset.url;
+  if (!linkedinUrl) return;
+
+  _enrichingUrl = linkedinUrl;
+  btn.disabled = true;
+  btn.className = 'btn-get-details';
+  btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Fetching…';
+
+  // Show a small toast so the user can track progress
+  showEnrichToast('Running…', 'info');
+
+  try {
+    const resp = await fetch('/api/enrich', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ linkedin_url: linkedinUrl }),
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa fa-magnifying-glass-chart"></i> Get Details';
+      showEnrichToast(data.error || 'Could not start enrichment.', 'error');
+      _enrichingUrl = '';
+      return;
+    }
+
+    // Poll until done
+    let logOffset = 0;
+    while (true) {
+      await new Promise(r => setTimeout(r, 2500));
+      const [statusData, logData] = await Promise.all([
+        fetch('/api/enrich/status').then(r => r.json()),
+        fetch(`/api/enrich/log?offset=${logOffset}`).then(r => r.json()),
+      ]);
+      if (logData.lines?.length) {
+        logOffset = logData.offset;
+        const last = logData.lines[logData.lines.length - 1] || '';
+        showEnrichToast(last.replace(/^.*?(INFO|WARNING)\s+/, '').substring(0, 80), 'info');
+      }
+      if (statusData.status === 'done') {
+        showEnrichToast('Done! Reloading data…', 'success');
+        await loadData();   // refresh the whole table with new values
+        _enrichingUrl = '';
+        break;
+      }
+      if (statusData.status === 'error') {
+        btn.disabled = false;
+        btn.className = 'btn-get-details error';
+        btn.innerHTML = '<i class="fa fa-triangle-exclamation"></i> Failed';
+        showEnrichToast('Enrichment failed — check Debug Logs.', 'error');
+        _enrichingUrl = '';
+        break;
+      }
+    }
+  } catch (e) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa fa-magnifying-glass-chart"></i> Get Details';
+    _enrichingUrl = '';
+  }
+}
+
+function showEnrichToast(msg, type) {
+  let toast = document.getElementById('enrichToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'enrichToast';
+    toast.style.cssText = [
+      'position:fixed','bottom:24px','right:24px','z-index:9999',
+      'max-width:340px','padding:10px 16px','border-radius:8px',
+      'font-size:.8rem','font-weight:500','box-shadow:0 4px 16px rgba(0,0,0,.18)',
+      'transition:opacity .3s','display:flex','align-items:center','gap:8px',
+    ].join(';');
+    document.body.appendChild(toast);
+  }
+  const colors = {
+    info:    'background:#1e40af;color:#fff',
+    success: 'background:#15803d;color:#fff',
+    error:   'background:#dc2626;color:#fff',
+  };
+  toast.style.cssText += ';' + (colors[type] || colors.info);
+  const icon = { info:'fa-circle-info', success:'fa-circle-check', error:'fa-circle-xmark' }[type] || 'fa-circle-info';
+  toast.innerHTML = `<i class="fa ${icon}"></i> ${msg}`;
+  toast.style.opacity = '1';
+  clearTimeout(toast._hideTimer);
+  if (type !== 'info') {
+    toast._hideTimer = setTimeout(() => { toast.style.opacity = '0'; }, 4000);
+  }
 }
 
 // ── File upload ───────────────────────────────────────────────────────────────
@@ -1253,10 +1422,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnRefresh').addEventListener('click', () => loadData(picker.value));
   document.getElementById('fileUpload').addEventListener('change', e => handleUpload(e.target.files[0]));
 
-  // Expand zones that have pre-checked states
-  expandCheckedZones();
+  // Sync zone checkboxes and count badges (zones stay collapsed on load)
+  initRegionFilter();
 
-  // Sync zone header checkboxes when any state checkbox changes
+  // Keep zone badges + checkboxes in sync when individual states are toggled
   document.querySelectorAll('.region-cb').forEach(cb => cb.addEventListener('change', syncZoneCheckboxes));
 
   // Sidebar nav highlight

@@ -31,6 +31,11 @@ RUN_LOG_PATH = DATA_DIR / "run_output.log"
 _scraper_proc: subprocess.Popen | None = None
 _scraper_lock = threading.Lock()
 
+# ── Enrichment process state ───────────────────────────────────────────────────
+_enrich_proc: subprocess.Popen | None = None
+_enrich_lock = threading.Lock()
+ENRICH_LOG_PATH = DATA_DIR / "enrich_output.log"
+
 
 # ── Config helpers ─────────────────────────────────────────────────────────────
 
@@ -102,6 +107,15 @@ REGION_GROUPS = {
 # Flat list of all region names (for backward compat)
 ALL_REGIONS = [r for group in REGION_GROUPS.values() for r in group.keys()]
 
+# India's country-level LinkedIn GeoURN — used when many/all regions are selected.
+# Using this single URN is far more reliable than listing all 36 state URNs in the
+# search URL, and lets the Sales Navigator geography filter search for "India" (one
+# lookup) rather than typing each state name individually (36 lookups, ~90 seconds).
+INDIA_COUNTRY_URN = "102713980"
+# Threshold: if the user selects more than this many regions we collapse to the
+# country-level URN for speed and reliability.
+INDIA_REGION_COLLAPSE_THRESHOLD = 6
+
 DEFAULT_CONFIG = {
     "min_headcount": 500,
     "min_revenue_crores": 300,
@@ -109,6 +123,7 @@ DEFAULT_CONFIG = {
     "regions": list(REGION_GROUPS["North India"].keys()),  # default to North India
     "max_pages": None,
     "page_delay_seconds": 3,
+    "custom_search_url": "",  # if set, scraper uses this URL directly instead of building one
 }
 
 
@@ -132,9 +147,17 @@ def write_config_py(cfg: dict) -> None:
     min_rev   = cfg.get("min_revenue_crores", 0)
     max_rev   = cfg.get("max_revenue_crores") or "None"
 
-    # Build GeoURN list for selected regions
+    # Build GeoURN list for selected regions.
+    # When many regions are selected (broad India coverage) collapse to the single
+    # country-level GeoURN so the LinkedIn URL stays short and the Sales Navigator
+    # geography filter only needs one lookup ("India") instead of N individual states.
     geo_urn_map = {r: urn for grp in REGION_GROUPS.values() for r, urn in grp.items()}
-    selected_urns = [geo_urn_map[r] for r in selected if r in geo_urn_map]
+    if len(selected) > INDIA_REGION_COLLAPSE_THRESHOLD:
+        selected_urns = [INDIA_COUNTRY_URN]
+        config_regions = ["India"]   # scraper will search for "India" in geo filter
+    else:
+        selected_urns = [geo_urn_map[r] for r in selected if r in geo_urn_map]
+        config_regions = selected
 
     # Convert INR crores → Sales Navigator USD revenue band
     def crores_to_band(crores: int) -> int:
@@ -163,12 +186,12 @@ def write_config_py(cfg: dict) -> None:
         "\n",
         "NORTH_INDIA_REGIONS = [\n",
     ]
-    for r in selected:
+    for r in config_regions:
         lines.append(f'    "{r}",\n')
     lines += [
         "]\n",
         "\n",
-        'OUTPUT_FILE = "companies_north_india.xlsx"\n',
+        f'OUTPUT_FILE = "companies_india.xlsx"\n',
         "\n",
         f"MAX_PAGES = {max_pages}\n",
         "\n",
@@ -178,6 +201,7 @@ def write_config_py(cfg: dict) -> None:
         "\n",
         f"GOOGLE_API_KEY = {cfg.get('google_api_key', '')!r}\n",
         f"GOOGLE_CSE_ID  = {cfg.get('google_cse_id',  '')!r}\n",
+        f"CUSTOM_SEARCH_URL = {(cfg.get('custom_search_url') or '')!r}\n",
     ]
     (DATA_DIR / "config.py").write_text("".join(lines))
 
@@ -287,6 +311,7 @@ def api_set_config():
     if "regions"            in body: cfg["regions"]            = list(body["regions"])
     if "max_pages"          in body: cfg["max_pages"]          = body["max_pages"] or None
     if "page_delay_seconds" in body: cfg["page_delay_seconds"] = float(body["page_delay_seconds"])
+    if "custom_search_url"  in body: cfg["custom_search_url"]  = (body["custom_search_url"] or "").strip()
     save_runtime_config(cfg)
     write_config_py(cfg)
     return jsonify({"ok": True, "config": cfg})
@@ -303,7 +328,7 @@ def api_run_scraper():
         body = request.get_json(force=True, silent=True) or {}
         if body:
             cfg = load_runtime_config()
-            for key in ("min_headcount", "min_revenue_crores", "max_revenue_crores", "regions", "max_pages", "page_delay_seconds", "max_companies", "google_api_key", "google_cse_id"):
+            for key in ("min_headcount", "min_revenue_crores", "max_revenue_crores", "regions", "max_pages", "page_delay_seconds", "max_companies", "google_api_key", "google_cse_id", "custom_search_url"):
                 if key in body:
                     cfg[key] = body[key]
             save_runtime_config(cfg)
@@ -409,6 +434,55 @@ def api_chrome_status():
         "connected": connected,
         "linkedin": linkedin_ok,
     })
+
+
+@app.route("/api/enrich", methods=["POST"])
+def api_enrich():
+    """Start single-company enrichment (headcount + revenue + HR)."""
+    global _enrich_proc
+    with _enrich_lock:
+        if _scraper_proc and _scraper_proc.poll() is None:
+            return jsonify({"ok": False, "error": "Scraper is running — stop it first."}), 409
+        if _enrich_proc and _enrich_proc.poll() is None:
+            return jsonify({"ok": False, "error": "Another enrichment is already running."}), 409
+
+        body = request.get_json(force=True, silent=True) or {}
+        linkedin_url = (body.get("linkedin_url") or "").strip()
+        if not linkedin_url:
+            return jsonify({"ok": False, "error": "No LinkedIn URL provided."}), 400
+
+        ENRICH_LOG_PATH.write_text("")
+        log_file = open(str(ENRICH_LOG_PATH), "w", encoding="utf-8", buffering=1)
+        _enrich_proc = subprocess.Popen(
+            [sys.executable, str(DATA_DIR / "scraper.py"),
+             "--enrich-url", linkedin_url],
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            cwd=str(DATA_DIR),
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"},
+        )
+    return jsonify({"ok": True, "pid": _enrich_proc.pid})
+
+
+@app.route("/api/enrich/status")
+def api_enrich_status():
+    global _enrich_proc
+    if _enrich_proc is None:
+        return jsonify({"status": "idle"})
+    rc = _enrich_proc.poll()
+    if rc is None:
+        return jsonify({"status": "running", "pid": _enrich_proc.pid})
+    return jsonify({"status": "done" if rc == 0 else "error", "returncode": rc})
+
+
+@app.route("/api/enrich/log")
+def api_enrich_log():
+    offset = int(request.args.get("offset", 0))
+    if not ENRICH_LOG_PATH.exists():
+        return jsonify({"lines": [], "offset": 0})
+    text  = ENRICH_LOG_PATH.read_text(encoding="utf-8", errors="replace")
+    lines = text.splitlines()
+    return jsonify({"lines": lines[offset:], "offset": len(lines)})
 
 
 @app.route("/api/scraper/stop", methods=["POST"])

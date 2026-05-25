@@ -80,6 +80,33 @@ except AttributeError:
 
 
 # ──────────────────────────────────────────────────────────────────────────────
+# India-only location filter
+# ──────────────────────────────────────────────────────────────────────────────
+# LinkedIn's geoUrn filter surfaces multinationals with large India workforces
+# (e.g. IBM, Accenture) alongside India-headquartered companies.  We use this
+# set of hints to drop any company whose scraped location clearly shows it is
+# NOT based in India.
+
+_INDIA_HINTS: frozenset[str] = frozenset({
+    "india", "delhi", "mumbai", "bengaluru", "bangalore", "hyderabad",
+    "chennai", "kolkata", "calcutta", "pune", "ahmedabad", "jaipur",
+    "surat", "lucknow", "noida", "gurugram", "gurgaon", "faridabad",
+    "chandigarh", "haryana", "maharashtra", "karnataka", "telangana",
+    "rajasthan", "gujarat", "punjab", "uttar pradesh", "tamil", "kerala",
+    "odisha", "assam", "bihar", "jharkhand", "west bengal", "andhra",
+    "goa", "madhya pradesh", "chhattisgarh", "uttarakhand", "himachal",
+})
+
+
+def is_india_location(location: str) -> bool:
+    """Return True if *location* looks like it is in India, or is empty/unknown."""
+    if not location:
+        return True          # unknown → keep (benefit of the doubt)
+    loc_lower = location.lower()
+    return any(hint in loc_lower for hint in _INDIA_HINTS)
+
+
+# ──────────────────────────────────────────────────────────────────────────────
 # Driver helpers
 # ──────────────────────────────────────────────────────────────────────────────
 
@@ -167,10 +194,12 @@ class SalesNavScraper:
             return False
 
     def _apply_geography_filter(self) -> None:
-        log.info("  Setting geography filter to North India regions ...")
+        regions = config.NORTH_INDIA_REGIONS
+        log.info("  Setting geography filter (%d region(s): %s) ...",
+                 len(regions), ", ".join(regions))
         if not self._click_filter_button("Geography"):
             return
-        for region in config.NORTH_INDIA_REGIONS:
+        for region in regions:
             try:
                 search_box = self.driver.find_element(
                     By.XPATH,
@@ -179,15 +208,26 @@ class SalesNavScraper:
                 search_box.clear()
                 search_box.send_keys(region)
                 wait(self.driver, 1.5)
-                # Click first autocomplete result that matches
-                results = self.driver.find_elements(
+
+                # Prefer exact text match to avoid false positives like
+                # "Indiana" when searching for "India".
+                exact = self.driver.find_elements(
                     By.XPATH,
-                    f"//li[contains(@class,'autocomplete')]//span[contains(text(),'{region}')]",
+                    f"//li[contains(@class,'autocomplete')]"
+                    f"//span[normalize-space(text())='{region}']",
                 )
+                partial = self.driver.find_elements(
+                    By.XPATH,
+                    f"//li[contains(@class,'autocomplete')]"
+                    f"//span[contains(text(),'{region}')]",
+                )
+                results = exact or partial
                 if results:
                     results[0].click()
                     wait(self.driver, 0.8)
                     log.info("    + %s", region)
+                else:
+                    log.warning("    No autocomplete result for: %s", region)
             except NoSuchElementException:
                 log.warning("    Could not add region: %s", region)
 
@@ -272,6 +312,10 @@ class SalesNavScraper:
             if not name:
                 return None
 
+            if not is_india_location(location):
+                log.info("  Skipping '%s' — location '%s' is not in India", name, location)
+                return None
+
             return {
                 "Company Name": name,
                 "Industry": industry,
@@ -342,7 +386,9 @@ class LinkedInCompanyScraper:
         self.driver = driver
         self.companies: list[dict] = []
         self._consecutive_empty = 0
-        self._existing: dict = {}  # populated by open_search from JSON store
+        self._existing: dict = {}    # populated by open_search from JSON store
+        self._base_search_url = ""   # captured after the initial filtered navigation
+        self._current_page    = 1    # 1-indexed page counter (LinkedIn's `page=N`)
 
     # LinkedIn companySize codes  (code, min_employees, max_employees)
     _SIZE_BUCKETS = [
@@ -356,45 +402,194 @@ class LinkedInCompanyScraper:
         ("I", 10_001, 10_000_000),
     ]
 
-    @property
-    def SEARCH_URL(self) -> str:
-        """Build search URL dynamically from config headcount + GeoURNs."""
+    # LinkedIn strips ALL URL filter params for company search and redirects to
+    # a bare URL.  The only reliable approach is to apply filters via the UI
+    # after page load — same technique used by SalesNavScraper.
+    BASE_SEARCH_URL = "https://www.linkedin.com/search/results/companies/?origin=FACETED_SEARCH"
+
+    # Human-readable labels LinkedIn shows in its Company size filter dropdown.
+    _SIZE_LABELS = {
+        "F": "501-1,000",
+        "G": "1,001-5,000",
+        "H": "5,001-10,000",
+        "I": "10,001+",
+    }
+
+    @staticmethod
+    def _ensure_company_size_param(url: str) -> str:
+        """Make sure `companySize=["F","G","H","I"]` is present in the URL.
+
+        LinkedIn uses the bracket+quote notation:
+          companySize=%5B"F"%2C"G"%2C"H"%2C"I"%5D
+        We inject it if the param is absent so the user doesn't have to remember
+        to include the size filter when pasting a custom search URL.
+        """
         import urllib.parse
 
+        if "companySize" in url:
+            return url  # already set by the user — leave it untouched
+
         min_hc = getattr(config, "MIN_HEADCOUNT", 500)
+        # Build the list of size codes whose upper bound exceeds min_hc
+        size_codes = [
+            code for code, lo, hi in LinkedInCompanyScraper._SIZE_BUCKETS  # type: ignore[attr-defined]
+            if hi > min_hc
+        ]
+        if not size_codes:
+            return url
 
-        # Include all buckets whose MAX is >= min_hc
-        size_params = "&".join(
-            f"companySize={code}"
-            for code, lo, hi in self._SIZE_BUCKETS
-            if hi >= min_hc
-        )
-
-        try:
-            urns = config.SELECTED_GEO_URNS
-        except AttributeError:
-            urns = ["105556991","100025711","103641578","103688848",
-                    "102316672","102713980","104015428","103556400","100025415"]
-        geo_param = urllib.parse.quote(json.dumps(urns))
-
-        url = (
-            "https://www.linkedin.com/search/results/companies/"
-            f"?{size_params}"
-            f"&geoUrn={geo_param}"
-            "&origin=FACETED_SEARCH"
-        )
-        log.info("Search URL company sizes (min %d): %s", min_hc,
-                 [c for c, lo, hi in self._SIZE_BUCKETS if hi >= min_hc])
-        return url
+        # LinkedIn's exact encoding: brackets %-encoded, commas %-encoded,
+        # but the letter values and surrounding quotes are left literal.
+        inner   = "%2C".join(f'"{c}"' for c in size_codes)
+        param   = f"companySize=%5B{inner}%5D"
+        sep     = "&" if "?" in url else "?"
+        new_url = url.rstrip("&") + sep + param
+        log.info("  Injected companySize param: %s", param)
+        return new_url
 
     def open_search(self) -> None:
         log.info("Opening LinkedIn company search ...")
-        # Pre-load existing store so we can skip duplicates and already-fetched HR
         self._existing = load_json_store()
-        self.driver.get(self.SEARCH_URL)
-        self._scroll_and_wait(4)
-        self._take_debug_screenshot("page_loaded")
-        log.info("Current URL: %s", self.driver.current_url)
+
+        custom_url = getattr(config, "CUSTOM_SEARCH_URL", "").strip()
+        if custom_url:
+            custom_url = self._ensure_company_size_param(custom_url)
+            log.info("Custom search URL provided — navigating directly (skipping UI filters).")
+            self.driver.get(custom_url)
+            self._scroll_and_wait(3)
+            self._take_debug_screenshot("page_loaded")
+            log.info("Current URL: %s", self.driver.current_url)
+        else:
+            log.info("No custom URL — will apply geography & size filters via LinkedIn UI.")
+            self.driver.get(self.BASE_SEARCH_URL)
+            self._scroll_and_wait(3)
+            self._take_debug_screenshot("page_loaded")
+            log.info("Current URL: %s", self.driver.current_url)
+            self._apply_ui_filters()
+            self._scroll_and_wait(2)
+            self._take_debug_screenshot("after_filters")
+            log.info("URL after filters: %s", self.driver.current_url)
+
+        # Capture a clean base URL (filters preserved, but no page/start/sid)
+        # — this is what we'll append `page=N` to on every subsequent page.
+        self._base_search_url = self._strip_pagination_params(self.driver.current_url)
+        self._current_page    = 1
+        log.info("Pagination base URL: %s", self._base_search_url)
+
+    # ── UI filter helpers ──────────────────────────────────────────────────────
+
+    def _apply_ui_filters(self) -> None:
+        self._apply_geography_ui_filter()
+        wait(self.driver, 1)
+        self._apply_size_ui_filter()
+        wait(self.driver, 2)
+
+    def _click_ui_filter_button(self, *labels: str) -> bool:
+        """Click the first visible filter button whose label matches any of *labels*."""
+        for label in labels:
+            for xpath in [
+                f"//button[contains(@aria-label,'{label}')]",
+                f"//button[normalize-space(.)='{label}']",
+                f"//button[contains(normalize-space(.),'{label}')]",
+            ]:
+                try:
+                    btn = WebDriverWait(self.driver, 4).until(
+                        EC.element_to_be_clickable((By.XPATH, xpath)))
+                    btn.click()
+                    wait(self.driver, 1.5)
+                    return True
+                except TimeoutException:
+                    continue
+        log.warning("  Filter button not found (tried: %s)", list(labels))
+        return False
+
+    def _click_show_results(self) -> None:
+        """Click the 'Show results' / 'Apply' button that closes a filter panel."""
+        for xpath in [
+            "//button[contains(normalize-space(.),'Show results')]",
+            "//button[contains(normalize-space(.),'Apply')]",
+            "//button[@data-test-reusables-filters-apply-btn]",
+        ]:
+            btns = self.driver.find_elements(By.XPATH, xpath)
+            if btns:
+                # Use the last match — LinkedIn sometimes renders a hidden one first
+                btns[-1].click()
+                wait(self.driver, 2)
+                return
+
+    def _apply_geography_ui_filter(self) -> None:
+        regions   = getattr(config, "NORTH_INDIA_REGIONS", ["India"])
+        search_term = regions[0] if regions else "India"
+        log.info("  Geography filter → '%s' ...", search_term)
+
+        if not self._click_ui_filter_button("Locations", "Location", "Geography"):
+            return
+        try:
+            box = WebDriverWait(self.driver, 8).until(
+                EC.presence_of_element_located((By.XPATH,
+                    "//input[contains(translate(@placeholder,'ABCDEFGHIJKLMNOPQRSTUVWXYZ',"
+                    "'abcdefghijklmnopqrstuvwxyz'),'location')]"
+                    " | //input[contains(@aria-label,'ocation')]"
+                )))
+            box.clear()
+            box.send_keys(search_term)
+            wait(self.driver, 1.5)
+
+            # Prefer exact match to avoid "Indiana" when we type "India"
+            exact   = self.driver.find_elements(By.XPATH,
+                f"//*[normalize-space(text())='{search_term}']"
+                f"[ancestor::*[contains(@class,'autocomplete') or contains(@class,'option')]]")
+            partial = self.driver.find_elements(By.XPATH,
+                f"//*[contains(text(),'{search_term}')]"
+                f"[ancestor::*[contains(@class,'autocomplete') or contains(@class,'option')]]")
+            picked = exact or partial
+            if picked:
+                picked[0].click()
+                wait(self.driver, 1)
+                log.info("    + %s selected", search_term)
+            else:
+                log.warning("    No autocomplete match for '%s'", search_term)
+
+            self._click_show_results()
+        except Exception as exc:
+            log.warning("    Geography filter error: %s", exc)
+
+    def _apply_size_ui_filter(self) -> None:
+        min_hc = getattr(config, "MIN_HEADCOUNT", 500)
+        wanted_codes = [
+            code for code, lo, hi in self._SIZE_BUCKETS
+            if hi > min_hc and code in self._SIZE_LABELS
+        ]
+        if not wanted_codes:
+            return
+        log.info("  Company size filter → %s ...",
+                 [self._SIZE_LABELS[c] for c in wanted_codes])
+
+        if not self._click_ui_filter_button("Company size", "Company Size"):
+            return
+        try:
+            for code in wanted_codes:
+                label_text = self._SIZE_LABELS[code]
+                try:
+                    # Try label element containing the size text
+                    el = self.driver.find_element(By.XPATH,
+                        f"//label[contains(.,'{label_text}')]")
+                    el.click()
+                    wait(self.driver, 0.4)
+                    log.info("    + %s", label_text)
+                except NoSuchElementException:
+                    try:
+                        # Fall back to checkbox whose value matches the code
+                        cb = self.driver.find_element(By.XPATH,
+                            f"//input[@type='checkbox'][@value='{code}']")
+                        self.driver.execute_script("arguments[0].click()", cb)
+                        wait(self.driver, 0.4)
+                        log.info("    + %s (by value)", code)
+                    except NoSuchElementException:
+                        log.debug("    Size option '%s' not found in UI", label_text)
+            self._click_show_results()
+        except Exception as exc:
+            log.warning("    Size filter error: %s", exc)
 
     # ── Page scraping ──────────────────────────────────────────────────────────
 
@@ -433,36 +628,37 @@ class LinkedInCompanyScraper:
 
             if not found:
                 self._consecutive_empty += 1
-                if self._consecutive_empty >= 2:
-                    log.info("Two consecutive empty pages - stopping.")
+                if self._consecutive_empty >= 5:
+                    log.info("5 consecutive empty pages — stopping.")
                     break
             else:
                 self._consecutive_empty = 0
 
             if not self._go_to_next_page():
-                log.info("No 'Next' button found - done.")
+                log.info("No more pages.")
                 break
             page += 1
             self._scroll_and_wait(config.PAGE_DELAY_SECONDS)
 
     def _scrape_current_page(self) -> bool:
         """Scrape visible cards. Returns True if any companies were found."""
-        self._scroll_and_wait(2)
+        log.info("  URL: %s", self.driver.current_url)
 
-        # Try to find cards with each selector strategy
-        cards = []
-        for sel in self.CARD_SELECTORS:
-            cards = self.driver.find_elements(By.CSS_SELECTOR, sel)
-            if cards:
-                log.info("  Selector '%s' matched %d cards.", sel, len(cards))
-                break
+        # Scroll until the card count stops growing (lazy-loaded results).
+        # LinkedIn loads the main result list AFTER an initial render, so
+        # scrolling once isn't always enough on later pages.
+        cards = self._wait_for_cards()
 
         if not cards:
-            # Last resort: use JavaScript to inspect the page
             self._js_debug_dump()
             log.warning("  No result cards found on this page.")
             self._take_debug_screenshot(f"empty_page_{len(self.companies)}")
             return False
+
+        # Filter out cards that live in a "You might also like" / suggested
+        # section — those are NOT part of the filtered search results.
+        cards = [c for c in cards if not self._is_suggested_section(c)]
+        log.info("  %d real result cards (after suggestion filter).", len(cards))
 
         before = len(self.companies)
         for card in cards:
@@ -473,6 +669,90 @@ class LinkedInCompanyScraper:
         added = len(self.companies) - before
         log.info("  Extracted %d companies (page total).", added)
         return added > 0
+
+    def _wait_for_cards(self, target: int = 10, max_attempts: int = 6) -> list:
+        """Scroll + wait until card count stabilises (or hits *target*).
+
+        Returns the final list of card WebElements (may be empty)."""
+        last_count   = -1
+        stable_loops = 0
+        cards: list  = []
+
+        for attempt in range(max_attempts):
+            # Aggressive multi-step scroll to trigger lazy loading
+            try:
+                self.driver.execute_script(
+                    "window.scrollTo(0, document.body.scrollHeight * 0.33);")
+                time.sleep(0.6)
+                self.driver.execute_script(
+                    "window.scrollTo(0, document.body.scrollHeight * 0.66);")
+                time.sleep(0.6)
+                self.driver.execute_script(
+                    "window.scrollTo(0, document.body.scrollHeight);")
+                time.sleep(0.8)
+                self.driver.execute_script("window.scrollTo(0, 0);")  # back to top
+                time.sleep(0.4)
+            except Exception:
+                time.sleep(1)
+
+            for sel in self.CARD_SELECTORS:
+                found = self.driver.find_elements(By.CSS_SELECTOR, sel)
+                if found:
+                    cards = found
+                    break
+
+            count = len(cards)
+            if count >= target:
+                log.info("  Loaded %d cards (target reached).", count)
+                return cards
+
+            if count == last_count and count > 0:
+                stable_loops += 1
+                if stable_loops >= 2:
+                    log.info("  Card count stable at %d after %d attempts.",
+                             count, attempt + 1)
+                    return cards
+            else:
+                stable_loops = 0
+                last_count   = count
+
+            log.info("  Attempt %d/%d: %d cards so far, scrolling more...",
+                     attempt + 1, max_attempts, count)
+
+        return cards
+
+    @staticmethod
+    def _SUGGESTED_HEADINGS() -> tuple[str, ...]:
+        return (
+            "you might also like",
+            "people also viewed",
+            "companies you may want to follow",
+            "recommended for you",
+            "similar pages",
+            "also viewed",
+        )
+
+    def _is_suggested_section(self, card) -> bool:
+        """True if *card* sits inside a 'You might also like'-type section."""
+        try:
+            heading_text = self.driver.execute_script("""
+                var card = arguments[0];
+                // Walk up the DOM looking for the section's heading
+                var el = card.parentElement;
+                while (el && el.tagName !== 'BODY') {
+                    var h = el.querySelector('h2, h3, [role="heading"]');
+                    if (h) {
+                        var t = (h.innerText || '').toLowerCase().trim();
+                        if (t && !t.includes('search result')) return t;
+                    }
+                    el = el.parentElement;
+                }
+                return '';
+            """, card) or ""
+            heading_text = heading_text.lower()
+            return any(h in heading_text for h in self._SUGGESTED_HEADINGS())
+        except Exception:
+            return False
 
     def _extract_card(self, card) -> Optional[dict]:
         try:
@@ -537,6 +817,15 @@ class LinkedInCompanyScraper:
 
             log.debug("Card [%s] lines=%s hc=%r rev=%r", name, lines, headcount, revenue)
 
+            # ── India-only filter ─────────────────────────────────────────────
+            # LinkedIn's geoUrn filter also surfaces multinationals that have a
+            # large India workforce (e.g. IBM, Accenture) even though their HQ
+            # is overseas.  Drop any card whose location is clearly outside India.
+            if not is_india_location(location):
+                log.info("  Skipping '%s' — location '%s' is not in India",
+                         name, location)
+                return None
+
             existing = self._existing.get(url, {})
             return {
                 "Company Name": name,
@@ -557,21 +846,66 @@ class LinkedInCompanyScraper:
 
     # ── Navigation ─────────────────────────────────────────────────────────────
 
+    @staticmethod
+    def _strip_pagination_params(url: str) -> str:
+        """Remove `page=`, `start=`, AND `sid=` from the URL.
+
+        Why strip `sid=` too:  the `sid` is LinkedIn's per-page search-session
+        token.  Re-using the same `sid` across pages causes LinkedIn to serve
+        page 1's cached results for every `page=N` request (confirmed by
+        repeated identical output).  Dropping `sid=` forces LinkedIn to mint
+        a fresh one for every page, which makes `page=N` work reliably.
+
+        String substitution (NOT urllib.parse) preserves LinkedIn's non-
+        standard encoding of params like
+        `companySize=%5B"F"%2C"G"%2C"H"%2C"I"%5D` byte-for-byte.
+        """
+        import re as _re
+        cleaned = url
+        for name in ("page", "start", "sid"):
+            cleaned = _re.sub(rf"[?&]{name}=[^&]*", "", cleaned)
+        cleaned = cleaned.replace("?&", "?").rstrip("?&")
+        return cleaned
+
     def _go_to_next_page(self) -> bool:
-        selectors = [
-            "//button[@aria-label='Next' and not(@disabled)]",
-            "//button[contains(@class,'next') and not(@disabled)]",
-            "//a[@aria-label='Next']",
-        ]
-        for xpath in selectors:
-            try:
-                btn = self.driver.find_element(By.XPATH, xpath)
-                self.driver.execute_script("arguments[0].click();", btn)
-                self._scroll_and_wait(1)
-                return True
-            except NoSuchElementException:
-                continue
-        return False
+        """Advance to the next page using LinkedIn's `page=N` URL form.
+
+        Empirical findings:
+        • LinkedIn's own Next button generates URLs like `?...&page=N&sid=XYZ`
+          with a fresh `sid` for each page.
+        • Re-using a stale `sid` causes LinkedIn to return page 1 results for
+          every subsequent `page=N`/`start=N` request.
+        • Strategy: drop `sid` from base URL, navigate to
+          `<base>&page=<N>` — LinkedIn will mint a fresh sid for each request.
+
+        Caps at LinkedIn's 100-page (1 000-result) hard limit.
+        """
+        self._current_page += 1
+        next_page = self._current_page
+
+        if next_page > 100:
+            log.info("  Reached LinkedIn's 100-page hard limit. Stopping.")
+            return False
+
+        base = self._base_search_url or self.driver.current_url
+        sep  = "&" if "?" in base else "?"
+        next_url = f"{base}{sep}page={next_page}"
+
+        log.info("  → URL pagination: page=%d", next_page)
+        self.driver.get(next_url)
+        self._scroll_and_wait(1)
+
+        # Verify LinkedIn honoured the page param (it drops it when out of results)
+        import re as _re
+        after_url   = self.driver.current_url
+        ma          = _re.search(r"[?&]page=(\d+)", after_url)
+        actual_page = int(ma.group(1)) if ma else 1
+        if actual_page != next_page:
+            log.info("  LinkedIn redirected to page=%d (expected %d) — no more pages.",
+                     actual_page, next_page)
+            return False
+
+        return True
 
     # ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -1128,7 +1462,7 @@ def detect_scraper_mode(driver: webdriver.Chrome) -> str:
 def main() -> None:
     log.info("=" * 60)
     log.info("LinkedIn Company Scraper")
-    log.info("Filters: headcount > %d | revenue %d-%s Cr | region: North India",
+    log.info("Filters: headcount > %d | revenue %d-%s Cr | region: All India",
              config.MIN_HEADCOUNT,
              config.MIN_REVENUE_CRORES,
              getattr(config, "MAX_REVENUE_CRORES", "unlimited"))
@@ -1155,18 +1489,49 @@ def main() -> None:
         scraper.scrape_all_pages()
         companies = scraper.companies
 
-    # Enrich each company with headcount from their About page
-    companies = CompanyDetailEnricher(driver).enrich(companies)
-
-    # Enrich each company with revenue by Googling in the connected Chrome
-    companies = RevenueEnricher(driver).enrich(companies)
-
-    # Enrich each company with HR contacts
-    companies = HRContactLookup(driver).enrich(companies)
-
     save_results(companies, config.OUTPUT_FILE, final=True)
-    log.info("Done.")
+    log.info("Done — {} companies saved. Use 'Get Details' in the dashboard to enrich individual companies.".format(len(companies)))
+
+
+def main_enrich(linkedin_url: str) -> None:
+    """Enrich a single company (headcount, revenue, HR contacts) by its LinkedIn URL."""
+    # Normalise — strip query string and trailing slash
+    linkedin_url = linkedin_url.split("?")[0].rstrip("/")
+    log.info("Single-company enrichment: %s", linkedin_url)
+
+    driver = connect_to_existing_chrome(config.CHROME_DEBUG_PORT)
+    store  = load_json_store()
+
+    # Locate the company record in the store
+    company: dict | None = None
+    for key, val in store.items():
+        stored = (val.get("LinkedIn URL") or key).split("?")[0].rstrip("/")
+        if stored == linkedin_url:
+            company = val
+            break
+
+    if not company:
+        log.warning("Company not found in store — creating stub record.")
+        company = {"LinkedIn URL": linkedin_url, "Company Name": ""}
+
+    # Clear enrichment flags so all three enrichers re-run
+    for flag in ("_revenue_fetched", "_hr_fetched"):
+        company.pop(flag, None)
+
+    log.info("Enriching: %s", company.get("Company Name") or linkedin_url)
+    companies = [company]
+    companies = CompanyDetailEnricher(driver).enrich(companies)
+    companies = RevenueEnricher(driver).enrich(companies)
+    companies = HRContactLookup(driver).enrich(companies)
+    log.info("Enrichment complete.")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--enrich-url", default="", help="Enrich a single company by LinkedIn URL")
+    args, _ = ap.parse_known_args()
+    if args.enrich_url:
+        main_enrich(args.enrich_url)
+    else:
+        main()
