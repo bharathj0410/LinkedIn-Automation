@@ -1,0 +1,17 @@
+2026/05/25-09:40:43.371 2684 Creating DB H:\My Projects\Linked in\chrome_debug_profile\Default\Local Storage\leveldb since it was missing.
+2026/05/25-09:40:43.772 2684 Reusing MANIFEST H:\My Projects\Linked in\chrome_debug_profile\Default\Local Storage\leveldb/MANIFEST-000001
+2026/05/25-10:13:26.487 d00 Level-0 table #5: started
+2026/05/25-10:13:26.543 d00 Level-0 table #5: 55509 bytes OK
+2026/05/25-10:13:26.577 d00 Delete type=0 #3
+2026/05/25-10:37:49.397 d00 Level-0 table #7: started
+2026/05/25-10:37:49.443 d00 Level-0 table #7: 33904 bytes OK
+2026/05/25-10:37:49.476 d00 Delete type=0 #4
+2026/05/25-10:52:55.132 d00 Level-0 table #9: started
+2026/05/25-10:52:55.235 d00 Level-0 table #9: 38743 bytes OK
+2026/05/25-10:52:55.267 d00 Delete type=0 #6
+2026/05/25-10:59:04.756 d00 Level-0 table #11: started
+2026/05/25-10:59:04.806 d00 Level-0 table #11: 53811 bytes OK
+2026/05/25-10:59:04.839 d00 Delete type=0 #8
+2026/05/25-11:31:31.117 d00 Level-0 table #13: started
+2026/05/25-11:31:31.269 d00 Level-0 table #13: 50706 bytes OK
+2026/05/25-11:31:31.302 d00 Delete type=0 #10

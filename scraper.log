@@ -1,0 +1,226 @@
+2026-05-25 10:58:24,838  INFO      ============================================================
+2026-05-25 10:58:24,839  INFO      LinkedIn Company Scraper
+2026-05-25 10:58:24,839  INFO      Filters: headcount > 500 | revenue 300-None Cr | region: North India
+2026-05-25 10:58:24,839  INFO      ============================================================
+2026-05-25 10:58:25,717  INFO      Connected to Chrome on port 9222  |  title: Walmart: People | LinkedIn
+2026-05-25 10:58:29,606  INFO      Mode detected: Regular
+2026-05-25 10:58:29,606  INFO      Sales Navigator not detected — using regular LinkedIn search.
+Note: Revenue filter cannot be applied on regular LinkedIn.
+2026-05-25 10:58:29,606  INFO      Opening LinkedIn company search ...
+2026-05-25 10:58:29,607  INFO      Search URL company sizes (min 500): ['E', 'F', 'G', 'H', 'I']
+2026-05-25 10:58:35,895  INFO        Screenshot saved: debug_page_loaded.png
+2026-05-25 10:58:35,901  INFO      Current URL: https://www.linkedin.com/search/results/companies/?geoUrn=%5B%22105556991%22%2C%22100025711%22%2C%22103556400%22%2C%22100025415%22%2C%22104697827%22%2C%22103641578%22%2C%22103688848%22%2C%22102316672%22%2C%22104015428%22%2C%22102713980%22%5D&origin=FACETED_SEARCH&sid=gFs
+2026-05-25 10:58:35,901  INFO      -- Page 1  (new so far: 0/2) ...
+2026-05-25 10:58:38,005  INFO        Selector 'div[data-view-name='search-entity-result-universal-template']' matched 10 cards.
+2026-05-25 10:58:38,043  INFO        Extracted 10 companies (page total).
+2026-05-25 10:58:38,044  INFO      JSON store: 2 total | +2 new | ~0 updated
+2026-05-25 10:58:38,300  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 10:58:42,445  INFO      Found 2 new companies (limit 2). Stopping.
+2026-05-25 10:58:42,445  INFO      About-page enrichment for 2 companies (headcount missing)...
+2026-05-25 10:58:42,448  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 10:58:42,448  INFO        [1/2] Amazon
+2026-05-25 10:58:46,912  INFO          Headcount: 10,001+
+2026-05-25 10:58:47,915  INFO        [2/2] Apple
+2026-05-25 10:58:52,036  INFO          Headcount: 10,001+
+2026-05-25 10:58:52,059  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 10:58:52,059  INFO          [checkpoint] 2/2 done.
+2026-05-25 10:58:53,060  INFO      Revenue lookup via Google for 2 companies...
+2026-05-25 10:58:53,062  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 10:58:53,062  INFO        [1/2] Amazon
+2026-05-25 10:58:57,543  INFO          Revenue: ₹30139 crore
+2026-05-25 10:58:58,545  INFO        [2/2] Apple
+2026-05-25 10:59:02,898  INFO          Revenue: ₹79378 crore
+2026-05-25 10:59:02,921  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 10:59:02,921  INFO          [checkpoint] 2/2 done.
+2026-05-25 10:59:03,923  INFO      HR lookup for 2 companies ...
+2026-05-25 10:59:03,925  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 10:59:03,925  INFO        [1/2] Amazon
+2026-05-25 10:59:08,467  INFO          Found 3 HR contact(s).
+2026-05-25 10:59:10,469  INFO        [2/2] Apple
+2026-05-25 10:59:14,716  INFO          Found 3 HR contact(s).
+2026-05-25 10:59:14,745  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 10:59:14,745  INFO          [checkpoint] 2/2 done.
+2026-05-25 10:59:16,747  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 10:59:16,753  INFO      JSON store: 2 total | +0 new | ~2 updated
+2026-05-25 10:59:16,807  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 10:59:16,808  INFO      Done.
+2026-05-25 11:02:58,916  INFO      ============================================================
+2026-05-25 11:02:58,916  INFO      LinkedIn Company Scraper
+2026-05-25 11:02:58,916  INFO      Filters: headcount > 500 | revenue 300-None Cr | region: North India
+2026-05-25 11:02:58,917  INFO      ============================================================
+2026-05-25 11:02:59,769  INFO      Connected to Chrome on port 9222  |  title: Apple: People | LinkedIn
+2026-05-25 11:03:04,423  INFO      Mode detected: Regular
+2026-05-25 11:03:04,423  INFO      Sales Navigator not detected — using regular LinkedIn search.
+Note: Revenue filter cannot be applied on regular LinkedIn.
+2026-05-25 11:03:04,423  INFO      Opening LinkedIn company search ...
+2026-05-25 11:03:04,423  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 11:03:04,424  INFO      Search URL company sizes (min 500): ['E', 'F', 'G', 'H', 'I']
+2026-05-25 11:03:11,332  INFO        Screenshot saved: debug_page_loaded.png
+2026-05-25 11:03:11,339  INFO      Current URL: https://www.linkedin.com/search/results/companies/?geoUrn=%5B%22105556991%22%2C%22100025711%22%2C%22103556400%22%2C%22100025415%22%2C%22104697827%22%2C%22103641578%22%2C%22103688848%22%2C%22102316672%22%2C%22104015428%22%2C%22102713980%22%5D&origin=FACETED_SEARCH&sid=RHZ
+2026-05-25 11:03:11,339  INFO      -- Page 1  (new so far: 0/1) ...
+2026-05-25 11:03:13,433  INFO        Selector 'div[data-view-name='search-entity-result-universal-template']' matched 10 cards.
+2026-05-25 11:03:13,469  INFO        Extracted 10 companies (page total).
+2026-05-25 11:03:13,469  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 11:03:13,471  INFO      JSON store: 3 total | +1 new | ~2 updated
+2026-05-25 11:03:13,742  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:03:17,886  INFO      Found 1 new companies (limit 1). Stopping.
+2026-05-25 11:03:17,886  INFO      About-page enrichment for 1 companies (headcount missing)...
+2026-05-25 11:03:17,888  INFO      Loaded 3 companies from companies_data.json
+2026-05-25 11:03:17,889  INFO        [1/1] Microsoft
+2026-05-25 11:03:22,815  INFO          Headcount: 10,001+
+2026-05-25 11:03:22,841  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:03:22,841  INFO          [checkpoint] 1/1 done.
+2026-05-25 11:03:23,842  INFO      Revenue: skipping 2 companies already fetched.
+2026-05-25 11:03:23,842  INFO      Revenue lookup via Google for 1 companies...
+2026-05-25 11:03:23,842  INFO      Loaded 3 companies from companies_data.json
+2026-05-25 11:03:23,843  INFO        [1/1] Microsoft
+2026-05-25 11:03:28,723  INFO          Revenue: ₹29303 crore
+2026-05-25 11:03:28,750  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:03:28,751  INFO          [checkpoint] 1/1 done.
+2026-05-25 11:03:29,752  INFO      Skipping 2 companies that already have HR data.
+2026-05-25 11:03:29,752  INFO      HR lookup for 1 companies ...
+2026-05-25 11:03:29,754  INFO      Loaded 3 companies from companies_data.json
+2026-05-25 11:03:29,755  INFO        [1/1] Microsoft
+2026-05-25 11:03:34,394  INFO          Found 3 HR contact(s).
+2026-05-25 11:03:34,421  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:03:34,421  INFO          [checkpoint] 1/1 done.
+2026-05-25 11:03:36,424  INFO      Loaded 3 companies from companies_data.json
+2026-05-25 11:03:36,429  INFO      JSON store: 3 total | +0 new | ~3 updated
+2026-05-25 11:03:36,485  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:03:36,485  INFO      Done.
+2026-05-25 11:16:19,040  INFO      ============================================================
+2026-05-25 11:16:19,040  INFO      LinkedIn Company Scraper
+2026-05-25 11:16:19,040  INFO      Filters: headcount > 500 | revenue 300-None Cr | region: North India
+2026-05-25 11:16:19,040  INFO      ============================================================
+2026-05-25 11:16:21,053  INFO      Connected to Chrome on port 9222  |  title: Feed | LinkedIn
+2026-05-25 11:16:25,353  INFO      Mode detected: Regular
+2026-05-25 11:16:25,353  INFO      Sales Navigator not detected — using regular LinkedIn search.
+Note: Revenue filter cannot be applied on regular LinkedIn.
+2026-05-25 11:16:25,353  INFO      Opening LinkedIn company search ...
+2026-05-25 11:16:25,353  INFO      Search URL company sizes (min 500): ['E', 'F', 'G', 'H', 'I']
+2026-05-25 11:16:31,438  INFO        Screenshot saved: debug_page_loaded.png
+2026-05-25 11:16:31,445  INFO      Current URL: https://www.linkedin.com/search/results/companies/?geoUrn=%5B%22105556991%22%2C%22100025711%22%2C%22103556400%22%2C%22100025415%22%2C%22104697827%22%2C%22103641578%22%2C%22103688848%22%2C%22102316672%22%2C%22104015428%22%2C%22102713980%22%5D&origin=FACETED_SEARCH&sid=E%3Am
+2026-05-25 11:16:31,445  INFO      -- Page 1  (new so far: 0/1) ...
+2026-05-25 11:16:33,491  INFO        Selector 'div[data-view-name='search-entity-result-universal-template']' matched 10 cards.
+2026-05-25 11:16:33,534  INFO        Extracted 10 companies (page total).
+2026-05-25 11:16:33,535  INFO      JSON store: 1 total | +1 new | ~0 updated
+2026-05-25 11:16:33,915  INFO      Exported 1 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:16:38,045  INFO      Found 1 new companies (limit 1). Stopping.
+2026-05-25 11:16:38,045  INFO      About-page enrichment for 1 companies (headcount missing)...
+2026-05-25 11:16:38,046  INFO      Loaded 1 companies from companies_data.json
+2026-05-25 11:16:38,047  INFO        [1/1] Amazon
+2026-05-25 11:16:42,812  INFO          Headcount: 10,001+
+2026-05-25 11:16:42,837  INFO      Exported 1 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:16:42,837  INFO          [checkpoint] 1/1 done.
+2026-05-25 11:16:43,838  INFO      Revenue lookup via Google for 1 companies...
+2026-05-25 11:16:43,839  INFO      Loaded 1 companies from companies_data.json
+2026-05-25 11:16:43,839  INFO        [1/1] Amazon
+2026-05-25 11:16:48,357  INFO          Revenue: ₹30138.6 crore
+2026-05-25 11:16:48,389  INFO      Exported 1 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:16:48,389  INFO          [checkpoint] 1/1 done.
+2026-05-25 11:16:49,391  INFO      HR lookup for 1 companies ...
+2026-05-25 11:16:49,391  INFO      Loaded 1 companies from companies_data.json
+2026-05-25 11:16:49,391  INFO        [1/1] Amazon
+2026-05-25 11:16:53,808  INFO          Found 3 HR contact(s).
+2026-05-25 11:16:53,836  INFO      Exported 1 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:16:53,836  INFO          [checkpoint] 1/1 done.
+2026-05-25 11:16:55,837  INFO      Loaded 1 companies from companies_data.json
+2026-05-25 11:16:55,839  INFO      JSON store: 1 total | +0 new | ~1 updated
+2026-05-25 11:16:55,871  INFO      Exported 1 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:16:55,871  INFO      Done.
+2026-05-25 11:18:08,539  INFO      ============================================================
+2026-05-25 11:18:08,539  INFO      LinkedIn Company Scraper
+2026-05-25 11:18:08,541  INFO      Filters: headcount > 500 | revenue 300-None Cr | region: North India
+2026-05-25 11:18:08,541  INFO      ============================================================
+2026-05-25 11:18:09,506  INFO      Connected to Chrome on port 9222  |  title: Amazon: People | LinkedIn
+2026-05-25 11:18:13,592  INFO      Mode detected: Regular
+2026-05-25 11:18:13,593  INFO      Sales Navigator not detected — using regular LinkedIn search.
+Note: Revenue filter cannot be applied on regular LinkedIn.
+2026-05-25 11:18:13,593  INFO      Opening LinkedIn company search ...
+2026-05-25 11:18:13,593  INFO      Loaded 1 companies from companies_data.json
+2026-05-25 11:18:13,595  INFO      Search URL company sizes (min 500): ['E', 'F', 'G', 'H', 'I']
+2026-05-25 11:18:19,706  INFO        Screenshot saved: debug_page_loaded.png
+2026-05-25 11:18:19,712  INFO      Current URL: https://www.linkedin.com/search/results/companies/?geoUrn=%5B%22105556991%22%2C%22100025711%22%2C%22103556400%22%2C%22100025415%22%2C%22104697827%22%2C%22103641578%22%2C%22103688848%22%2C%22102316672%22%2C%22104015428%22%2C%22102713980%22%5D&origin=FACETED_SEARCH&sid=rn-
+2026-05-25 11:18:19,712  INFO      -- Page 1  (new so far: 0/2) ...
+2026-05-25 11:18:21,760  INFO        Selector 'div[data-view-name='search-entity-result-universal-template']' matched 10 cards.
+2026-05-25 11:18:21,803  INFO        Extracted 10 companies (page total).
+2026-05-25 11:18:21,803  INFO      Loaded 1 companies from companies_data.json
+2026-05-25 11:18:21,805  INFO      JSON store: 3 total | +2 new | ~1 updated
+2026-05-25 11:18:22,132  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:18:26,254  INFO      Found 2 new companies (limit 2). Stopping.
+2026-05-25 11:18:26,254  INFO      About-page enrichment for 2 companies (headcount missing)...
+2026-05-25 11:18:26,256  INFO      Loaded 3 companies from companies_data.json
+2026-05-25 11:18:26,257  INFO        [1/2] Apple
+2026-05-25 11:18:30,790  INFO          Headcount: 10,001+
+2026-05-25 11:18:31,793  INFO        [2/2] Microsoft
+2026-05-25 11:18:36,700  INFO          Headcount: 10,001+
+2026-05-25 11:18:36,738  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:18:36,738  INFO          [checkpoint] 2/2 done.
+2026-05-25 11:18:37,738  INFO      Revenue: skipping 1 companies already fetched.
+2026-05-25 11:18:37,738  INFO      Revenue lookup via Google for 2 companies...
+2026-05-25 11:18:37,738  INFO      Loaded 3 companies from companies_data.json
+2026-05-25 11:18:37,739  INFO        [1/2] Apple
+2026-05-25 11:18:42,488  INFO          Revenue: ₹79378 crore
+2026-05-25 11:18:43,491  INFO        [2/2] Microsoft
+2026-05-25 11:18:48,015  INFO          Revenue: ₹28754 crore
+2026-05-25 11:18:48,077  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:18:48,077  INFO          [checkpoint] 2/2 done.
+2026-05-25 11:18:49,078  INFO      Skipping 1 companies that already have HR data.
+2026-05-25 11:18:49,078  INFO      HR lookup for 2 companies ...
+2026-05-25 11:18:49,078  INFO      Loaded 3 companies from companies_data.json
+2026-05-25 11:18:49,079  INFO        [1/2] Apple
+2026-05-25 11:18:53,461  INFO          Found 3 HR contact(s).
+2026-05-25 11:18:55,463  INFO        [2/2] Microsoft
+2026-05-25 11:19:00,286  INFO          Found 3 HR contact(s).
+2026-05-25 11:19:00,315  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:19:00,317  INFO          [checkpoint] 2/2 done.
+2026-05-25 11:19:02,317  INFO      Loaded 3 companies from companies_data.json
+2026-05-25 11:19:02,319  INFO      JSON store: 3 total | +0 new | ~3 updated
+2026-05-25 11:19:02,355  INFO      Exported 3 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:19:02,355  INFO      Done.
+2026-05-25 11:30:48,650  INFO      ============================================================
+2026-05-25 11:30:48,650  INFO      LinkedIn Company Scraper
+2026-05-25 11:30:48,650  INFO      Filters: headcount > 500 | revenue 300-None Cr | region: North India
+2026-05-25 11:30:48,650  INFO      ============================================================
+2026-05-25 11:30:49,501  INFO      Connected to Chrome on port 9222  |  title: Microsoft: People | LinkedIn
+2026-05-25 11:30:53,531  INFO      Mode detected: Regular
+2026-05-25 11:30:53,533  INFO      Sales Navigator not detected — using regular LinkedIn search.
+Note: Revenue filter cannot be applied on regular LinkedIn.
+2026-05-25 11:30:53,533  INFO      Opening LinkedIn company search ...
+2026-05-25 11:30:53,533  INFO      Search URL company sizes (min 500): ['E', 'F', 'G', 'H', 'I']
+2026-05-25 11:31:00,566  INFO        Screenshot saved: debug_page_loaded.png
+2026-05-25 11:31:00,572  INFO      Current URL: https://www.linkedin.com/search/results/companies/?geoUrn=%5B%22105556991%22%2C%22100025711%22%2C%22103556400%22%2C%22100025415%22%2C%22104697827%22%2C%22103641578%22%2C%22103688848%22%2C%22102316672%22%2C%22104015428%22%2C%22102713980%22%5D&origin=FACETED_SEARCH&sid=Gul
+2026-05-25 11:31:00,572  INFO      -- Page 1  (new so far: 0/2) ...
+2026-05-25 11:31:02,624  INFO        Selector 'div[data-view-name='search-entity-result-universal-template']' matched 10 cards.
+2026-05-25 11:31:02,662  INFO        Extracted 10 companies (page total).
+2026-05-25 11:31:02,663  INFO      JSON store: 2 total | +2 new | ~0 updated
+2026-05-25 11:31:03,021  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:31:07,493  INFO      Found 2 new companies (limit 2). Stopping.
+2026-05-25 11:31:07,493  INFO      About-page enrichment for 2 companies (headcount missing)...
+2026-05-25 11:31:07,495  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 11:31:07,495  INFO        [1/2] Amazon
+2026-05-25 11:31:12,282  INFO          Headcount: 10,001+
+2026-05-25 11:31:13,284  INFO        [2/2] Apple
+2026-05-25 11:31:17,645  INFO          Headcount: 10,001+
+2026-05-25 11:31:17,710  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:31:17,710  INFO          [checkpoint] 2/2 done.
+2026-05-25 11:31:18,712  INFO      Revenue lookup via Google for 2 companies...
+2026-05-25 11:31:18,712  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 11:31:18,713  INFO        [1/2] Amazon
+2026-05-25 11:31:23,518  INFO          Revenue: ₹30138.6 crore
+2026-05-25 11:31:24,521  INFO        [2/2] Apple
+2026-05-25 11:31:29,276  INFO          Revenue: ₹79378 crore
+2026-05-25 11:31:29,312  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:31:29,312  INFO          [checkpoint] 2/2 done.
+2026-05-25 11:31:30,313  INFO      HR lookup for 2 companies ...
+2026-05-25 11:31:30,313  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 11:31:30,313  INFO        [1/2] Amazon
+2026-05-25 11:31:34,898  INFO          Found 3 HR contact(s).
+2026-05-25 11:31:36,900  INFO        [2/2] Apple
+2026-05-25 11:31:50,536  INFO          Found 3 HR contact(s).
+2026-05-25 11:31:50,676  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:31:50,676  INFO          [checkpoint] 2/2 done.
+2026-05-25 11:31:52,677  INFO      Loaded 2 companies from companies_data.json
+2026-05-25 11:31:52,680  INFO      JSON store: 2 total | +0 new | ~2 updated
+2026-05-25 11:31:52,713  INFO      Exported 2 companies -> companies_north_india.xlsx + .csv
+2026-05-25 11:31:52,714  INFO      Done.

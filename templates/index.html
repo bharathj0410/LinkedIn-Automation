@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkedIn Companies Dashboard</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" />
+  <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+
+  <style>
+    :root {
+      --primary:      #0a66c2;
+      --primary-dark: #004182;
+      --accent:       #70b5f9;
+      --bg:           #f3f6fb;
+      --card:         #ffffff;
+      --text:         #1c1e21;
+      --muted:        #6b7280;
+      --border:       #e5e7eb;
+      --success:      #16a34a;
+      --warning:      #d97706;
+      --danger:       #dc2626;
+      --sidebar-w:    260px;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: var(--sidebar-w); height: 100vh;
+      background: var(--primary-dark); color: #fff;
+      position: fixed; top: 0; left: 0;
+      display: flex; flex-direction: column; z-index: 200;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,.2) transparent;
+    }
+    #sidebar::-webkit-scrollbar { width: 4px; }
+    #sidebar::-webkit-scrollbar-track { background: transparent; }
+    #sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 4px; }
+    #sidebar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.35); }
+    #sidebar .brand { padding: 20px 18px 14px; border-bottom: 1px solid rgba(255,255,255,.12); }
+    #sidebar .brand h1 { font-size: .95rem; font-weight: 700; margin: 0; }
+    #sidebar .brand span { font-size: .7rem; opacity: .65; }
+
+    /* Nav links */
+    #sidebar nav a {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 18px; color: rgba(255,255,255,.75);
+      text-decoration: none; font-size: .82rem;
+      border-left: 3px solid transparent; transition: all .15s;
+    }
+    #sidebar nav a:hover, #sidebar nav a.active {
+      color: #fff; background: rgba(255,255,255,.08); border-left-color: var(--accent);
+    }
+    #sidebar nav a i { width: 16px; text-align: center; }
+
+    /* Filter panel inside sidebar */
+    .filter-panel { padding: 14px 18px; border-top: 1px solid rgba(255,255,255,.12); flex: 1; }
+    .filter-panel .fp-title {
+      font-size: .68rem; font-weight: 600; letter-spacing: .08em;
+      text-transform: uppercase; color: rgba(255,255,255,.5); margin-bottom: 14px;
+    }
+    .filter-panel label { font-size: .78rem; color: rgba(255,255,255,.8); margin-bottom: 3px; display: block; }
+    .filter-panel .form-control, .filter-panel .form-range {
+      background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+      color: #fff; font-size: .82rem; border-radius: 6px;
+    }
+    .filter-panel .form-control:focus { background: rgba(255,255,255,.15); color: #fff; border-color: var(--accent); box-shadow: none; }
+    .filter-panel .form-control::placeholder { color: rgba(255,255,255,.4); }
+    .filter-panel .range-row { display: flex; gap: 8px; }
+    .filter-panel .range-row input { flex: 1; }
+    .filter-panel .region-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 6px;
+    }
+    .filter-panel .region-grid label {
+      display: flex; align-items: center; gap: 6px;
+      font-size: .75rem; cursor: pointer; margin: 0;
+    }
+    .filter-panel .region-grid input[type=checkbox] { accent-color: var(--accent); }
+
+    /* Run button */
+    #btnRun {
+      width: 100%; padding: 10px; border: none; border-radius: 8px;
+      font-size: .88rem; font-weight: 600; cursor: pointer;
+      background: var(--accent); color: var(--primary-dark);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background .15s, transform .1s; margin-top: 14px;
+    }
+    #btnRun:hover:not(:disabled) { background: #5aa8f8; }
+    #btnRun:active:not(:disabled) { transform: scale(.97); }
+    #btnRun:disabled { opacity: .55; cursor: not-allowed; }
+
+    #btnStop {
+      width: 100%; padding: 7px; border: 1px solid rgba(255,100,100,.5); border-radius: 8px;
+      font-size: .82rem; font-weight: 500; cursor: pointer; margin-top: 6px;
+      background: rgba(220,38,38,.15); color: #fca5a5;
+      display: none; align-items: center; justify-content: center; gap: 8px;
+      margin-top: 6px; transition: background .15s;
+    }
+    #btnStop:hover { background: rgba(220,38,38,.3); }
+
+    /* Run status badge */
+    #runStatus {
+      font-size: .72rem; text-align: center; margin-top: 8px;
+      padding: 4px 10px; border-radius: 20px; display: none;
+    }
+    #runStatus.running { background: rgba(112,181,249,.2); color: var(--accent); display: block; }
+    #runStatus.done    { background: rgba(22,163,74,.2);   color: #6ee7b7; display: block; }
+    #runStatus.error   { background: rgba(220,38,38,.2);   color: #fca5a5; display: block; }
+
+    /* ── Log terminal ── */
+    #logPanel {
+      display: none;
+      background: #0f172a; border-radius: 10px;
+      border: 1px solid #1e293b; margin-bottom: 24px;
+      overflow: hidden;
+    }
+    #logPanel .log-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; background: #1e293b;
+    }
+    #logPanel .log-header span { font-size: .8rem; font-weight: 600; color: #94a3b8; }
+    #logOutput {
+      font-family: 'Consolas', 'Fira Code', monospace; font-size: .78rem;
+      color: #94a3b8; padding: 14px 16px; max-height: 260px;
+      overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+      line-height: 1.6;
+    }
+    #logOutput .log-info    { color: #7dd3fc; }
+    #logOutput .log-warning { color: #fcd34d; }
+    #logOutput .log-error   { color: #fca5a5; }
+    #logOutput .log-success { color: #86efac; }
+
+    /* ── Main ── */
+    #main { margin-left: var(--sidebar-w); padding: 28px 30px; }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+    .topbar h2 { font-size: 1.3rem; font-weight: 700; margin: 0; }
+
+    /* ── Stat cards ── */
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px 20px; display: flex; align-items: center; gap: 14px;
+      transition: box-shadow .15s;
+    }
+    .stat-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); }
+    .stat-icon { width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
+    .stat-icon.blue   { background: #dbeafe; color: var(--primary); }
+    .stat-icon.green  { background: #dcfce7; color: var(--success); }
+    .stat-icon.orange { background: #fef3c7; color: var(--warning); }
+    .stat-icon.purple { background: #ede9fe; color: #7c3aed; }
+    .stat-label { font-size: .72rem; color: var(--muted); margin-bottom: 2px; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+
+    /* ── Section cards ── */
+    .section-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; }
+    .section-card h5 { font-size: .82rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 16px; }
+    .chart-wrap { position: relative; height: 210px; }
+
+    /* ── DataTable ── */
+    table.dataTable thead th { background: var(--bg); font-size: .77rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-bottom: 2px solid var(--border) !important; }
+    table.dataTable tbody tr:hover td { background: #f0f7ff !important; }
+    table.dataTable td { font-size: .83rem; vertical-align: middle; }
+    .btn-linkedin { background: var(--primary); color: #fff; border: none; padding: 3px 10px; border-radius: 5px; font-size: .77rem; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+    .btn-linkedin:hover { background: var(--primary-dark); color: #fff; }
+    .headcount-badge { background: #dbeafe; color: #1d4ed8; font-size: .72rem; padding: 3px 9px; border-radius: 20px; font-weight: 500; white-space: nowrap; }
+    .revenue-badge   { background: #dcfce7; color: #15803d; font-size: .72rem; padding: 3px 9px; border-radius: 20px; font-weight: 500; white-space: nowrap; }
+    .revenue-na      { background: #f1f5f9; color: #94a3b8; font-size: .72rem; padding: 3px 9px; border-radius: 20px; font-style: italic; white-space: nowrap; }
+
+    /* ── Status action badges ── */
+    .status-btn {
+      border: none; border-radius: 20px; font-size: .72rem; font-weight: 600;
+      padding: 4px 12px; cursor: pointer; white-space: nowrap;
+      transition: opacity .15s, transform .1s;
+    }
+    .status-btn:hover  { opacity: .85; transform: scale(1.04); }
+    .status-btn:active { transform: scale(.97); }
+    .status-new          { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
+    .status-interested   { background: #dcfce7; color: #15803d; }
+    .status-not-interested{ background: #fee2e2; color: #b91c1c; }
+    .status-on-hold      { background: #fef3c7; color: #b45309; }
+    .status-deal         { background: #ede9fe; color: #6d28d9; }
+
+    /* Status dropdown (per row) */
+    .status-select {
+      border: none; border-radius: 20px; font-size: .72rem; font-weight: 600;
+      padding: 4px 10px; cursor: pointer; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 8px center;
+      padding-right: 24px; min-width: 130px;
+      transition: background-color .15s;
+    }
+
+    /* HR contacts */
+    .hr-row td { background: #f8faff !important; border-top: none !important; padding: 0 !important; }
+    .hr-panel { padding: 10px 16px 14px 52px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .hr-card {
+      display: flex; align-items: center; gap: 10px;
+      background: #fff; border: 1px solid #e0e7ff;
+      border-radius: 10px; padding: 8px 14px; min-width: 220px;
+      transition: box-shadow .15s;
+    }
+    .hr-card:hover { box-shadow: 0 2px 10px rgba(10,102,194,.15); }
+    .hr-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg,#0a66c2,#70b5f9);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: .85rem; font-weight: 700; flex-shrink: 0;
+    }
+    .hr-name  { font-size: .82rem; font-weight: 600; color: #1c1e21; line-height: 1.2; }
+    .hr-title { font-size: .72rem; color: #6b7280; }
+    .hr-link  { font-size: .72rem; color: #0a66c2; text-decoration: none; display: flex; align-items: center; gap: 3px; margin-top: 2px; }
+    .hr-link:hover { text-decoration: underline; }
+    .hr-expand-btn {
+      background: none; border: none; cursor: pointer; padding: 0 4px;
+      color: #0a66c2; font-size: .75rem; white-space: nowrap;
+    }
+    .hr-no-contacts { color: #94a3b8; font-size: .78rem; font-style: italic; padding: 8px 0; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+    /* ── File selector row ── */
+    #filePicker { width: 260px; }
+
+    @media (max-width: 900px) {
+      :root { --sidebar-w: 56px; }
+      #sidebar .brand h1, #sidebar .brand span,
+      #sidebar nav a span, .filter-panel { display: none; }
+      #main { margin-left: 56px; padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════  SIDEBAR  ════════════════════════ -->
+<div id="sidebar">
+  <div class="brand">
+    <h1><i class="fab fa-linkedin me-2"></i>Company Viewer</h1>
+    <span>Scraper Dashboard</span>
+  </div>
+
+  <nav>
+    <a href="#" class="nav-link active" onclick="showTab('overview')"><i class="fa fa-chart-pie"></i><span>Overview</span></a>
+    <a href="#" class="nav-link" onclick="showTab('charts')"><i class="fa fa-chart-bar"></i><span>Charts</span></a>
+    <a href="#" class="nav-link" onclick="showTab('table')"><i class="fa fa-table"></i><span>Data Table</span></a>
+    <a href="#" class="nav-link" onclick="showTab('logs')"><i class="fa fa-terminal"></i><span>Debug Logs</span></a>
+  </nav>
+
+  <!-- ── Filter Panel ── -->
+  <div class="filter-panel">
+    <div class="fp-title"><i class="fa fa-sliders me-1"></i> Scraper Filters</div>
+
+    <!-- Headcount -->
+    <div class="mb-3">
+      <label>Min Headcount (employees)</label>
+      <div class="range-row">
+        <input type="number" id="cfgHeadcount" class="form-control form-control-sm"
+               value="{{ cfg.min_headcount }}" min="1" placeholder="e.g. 500">
+      </div>
+      <div style="font-size:.68rem; color:rgba(255,255,255,.4); margin-top:3px;">
+        Bands: 501-1000 / 1001-5000 / 5001-10000 / 10001+
+      </div>
+    </div>
+
+    <!-- Number of companies to pull -->
+    <div class="mb-3">
+      <label>Companies to Pull</label>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <input type="number" id="cfgMaxCompanies" class="form-control form-control-sm"
+               value="{{ cfg.max_companies or '' }}" min="1" placeholder="e.g. 50"
+               style="flex:1;" oninput="onMaxCompaniesInput()">
+        <label style="display:flex;align-items:center;gap:4px;font-size:.78rem;white-space:nowrap;cursor:pointer;font-weight:400;">
+          <input type="checkbox" id="chkPullAll" onchange="onPullAllToggle()"
+            {{ 'checked' if not cfg.max_companies else '' }}>
+          Pull All
+        </label>
+      </div>
+      <div id="maxCompaniesHint" style="font-size:.68rem;color:rgba(255,255,255,.4);margin-top:3px;"></div>
+    </div>
+
+    <!-- Revenue -->
+    <div class="mb-3">
+      <label>Revenue Range (INR Crores)</label>
+      <div class="range-row">
+        <input type="number" id="cfgRevenueMin" class="form-control form-control-sm"
+               value="{{ cfg.min_revenue_crores }}" min="0" placeholder="Min">
+        <input type="number" id="cfgRevenueMax" class="form-control form-control-sm"
+               value="{{ cfg.max_revenue_crores if cfg.max_revenue_crores else '' }}" min="0" placeholder="Max">
+      </div>
+      <div style="font-size:.68rem; color:rgba(255,255,255,.4); margin-top:3px;">
+        e.g. 300 – 10000 Cr &nbsp;|&nbsp; Leave Max blank for no upper limit
+      </div>
+    </div>
+
+    <!-- Regions -->
+    <div class="mb-3">
+      <label>Regions</label>
+      <div class="d-flex gap-2 mb-2">
+        <button onclick="selectAllRegions(true)"  class="btn btn-sm" style="flex:1;background:rgba(255,255,255,.1);color:#fff;font-size:.68rem;padding:3px 0;">All India</button>
+        <button onclick="selectAllRegions(false)" class="btn btn-sm" style="flex:1;background:rgba(255,255,255,.1);color:#fff;font-size:.68rem;padding:3px 0;">Clear All</button>
+      </div>
+
+      {% for zone, states in region_groups.items() %}
+      <div class="zone-block mb-2">
+        <!-- Zone header -->
+        <div class="zone-header d-flex align-items-center justify-content-between"
+             onclick="toggleZone('zone-{{ loop.index }}')"
+             style="cursor:pointer;padding:5px 8px;background:rgba(255,255,255,.08);border-radius:6px;margin-bottom:4px;">
+          <div style="font-size:.73rem;font-weight:600;color:rgba(255,255,255,.9);">
+            <input type="checkbox" class="zone-cb me-1" data-zone="zone-{{ loop.index }}"
+                   onclick="event.stopPropagation();toggleZoneCheck(this,'zone-{{ loop.index }}')" />
+            {{ zone }}
+          </div>
+          <i class="fa fa-chevron-down zone-arrow" id="arrow-zone-{{ loop.index }}" style="font-size:.6rem;color:rgba(255,255,255,.5);transition:transform .2s;"></i>
+        </div>
+        <!-- State checkboxes -->
+        <div id="zone-{{ loop.index }}" class="zone-states" style="display:none;padding:4px 8px 2px 12px;">
+          {% for state in states %}
+          <label style="display:flex;align-items:center;gap:6px;font-size:.73rem;cursor:pointer;margin-bottom:3px;color:rgba(255,255,255,.75);">
+            <input type="checkbox" class="region-cb" value="{{ state }}"
+                   data-zone="zone-{{ loop.index }}"
+                   {% if state in cfg.regions %}checked{% endif %} />
+            {{ state }}
+          </label>
+          {% endfor %}
+          <button onclick="selectZone('zone-{{ loop.index }}',true)"  class="btn btn-sm me-1" style="font-size:.63rem;padding:1px 7px;background:rgba(255,255,255,.08);color:#fff;margin-top:3px;">All</button>
+          <button onclick="selectZone('zone-{{ loop.index }}',false)" class="btn btn-sm"      style="font-size:.63rem;padding:1px 7px;background:rgba(255,255,255,.08);color:#fff;margin-top:3px;">None</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Connect to LinkedIn -->
+    <div style="margin-bottom:10px;">
+      <button id="btnConnect" onclick="connectLinkedIn()" style="width:100%;background:#0a66c2;color:#fff;border:none;border-radius:7px;padding:9px 0;font-size:.93rem;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+        <i class="fa fa-linkedin-square"></i> Connect to LinkedIn
+      </button>
+      <div id="linkedinStatus" style="margin-top:6px;font-size:.78rem;text-align:center;min-height:18px;"></div>
+    </div>
+
+    <!-- Run / Cancel — hidden until LinkedIn is connected -->
+    <div id="scraperControls" style="display:none;">
+      <button id="btnRun" onclick="runScraper()">
+        <i class="fa fa-play"></i> Run Scraper
+      </button>
+      <button id="btnStop" onclick="stopScraper()" disabled
+        style="opacity:.4;cursor:not-allowed;">
+        <i class="fa fa-times-circle"></i> Cancel
+      </button>
+      <div id="runStatus"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════  MAIN  ════════════════════════ -->
+<div id="main">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div>
+      <h2>Company Intelligence</h2>
+      <div style="font-size:.78rem;color:var(--muted);margin-top:2px;">
+        North India &bull; Headcount &gt; 500 &bull; Revenue &gt; 300 Crores
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <select id="filePicker" class="form-select form-select-sm">
+        {% if files %}
+          {% for f in files %}
+          <option value="{{ f.path }}">{{ f.name }} ({{ f.size_kb }} KB)</option>
+          {% endfor %}
+        {% else %}
+          <option value="">Demo Data (run scraper for real data)</option>
+        {% endif %}
+      </select>
+      <label class="btn btn-sm btn-outline-secondary mb-0" title="Upload CSV or Excel">
+        <i class="fa fa-upload"></i>
+        <input type="file" id="fileUpload" accept=".csv,.xlsx" style="display:none" />
+      </label>
+      <button id="btnRefresh" class="btn btn-sm btn-outline-primary" title="Refresh data">
+        <i class="fa fa-rotate-right"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Demo banner -->
+  <div id="demoBanner" class="alert alert-warning d-flex align-items-center gap-2 mb-3 d-none">
+    <i class="fa fa-flask"></i>
+    <div>
+      <strong>Demo Mode</strong> — showing sample data.
+      Set your filters on the left and click <strong>Run Scraper</strong> to get real data.
+    </div>
+  </div>
+
+  <!-- Upload progress -->
+  <div id="uploadProgress" class="d-none mb-3">
+    <div class="progress"><div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%">Uploading...</div></div>
+  </div>
+
+  <!-- Error -->
+  <div id="errorBanner" class="alert alert-danger d-none"></div>
+
+  <!-- Loader -->
+  <div id="loader" style="display:none;text-align:center;padding:60px;">
+    <div class="spinner-border text-primary"></div>
+    <div class="mt-3 text-muted">Loading data...</div>
+  </div>
+
+  <!-- ══════════════════ TAB: Overview + Charts + Table ══════════════════ -->
+  <div id="tabData" style="display:block;">
+
+    <!-- Stat cards -->
+    <div id="overview" class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon blue"><i class="fa fa-building"></i></div>
+          <div><div class="stat-label">Total Companies</div><div class="stat-value" id="statTotal">-</div></div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon green"><i class="fa fa-industry"></i></div>
+          <div><div class="stat-label">Industries</div><div class="stat-value" id="statIndustries">-</div></div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon orange"><i class="fa fa-users"></i></div>
+          <div><div class="stat-label">With Headcount</div><div class="stat-value" id="statHeadcount">-</div></div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon purple"><i class="fa fa-indian-rupee-sign"></i></div>
+          <div><div class="stat-label">With Revenue</div><div class="stat-value" id="statRevenue">-</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div id="charts" class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="section-card h-100">
+          <h5><i class="fa fa-chart-pie me-2"></i>Top Industries</h5>
+          <div class="chart-wrap"><canvas id="chartIndustry"></canvas></div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="section-card h-100">
+          <h5><i class="fa fa-chart-bar me-2"></i>Top Locations</h5>
+          <div class="chart-wrap"><canvas id="chartLocation"></canvas></div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="section-card h-100">
+          <h5><i class="fa fa-users me-2"></i>Headcount Bands</h5>
+          <div class="chart-wrap"><canvas id="chartHeadcount"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div id="table" class="section-card">
+      <div class="d-flex align-items-center justify-content-between mb-3" style="flex-wrap:wrap;gap:10px;">
+        <h5 style="margin:0;"><i class="fa fa-table me-2"></i>All Companies
+          <span id="hrLoadingBadge" class="badge bg-warning text-dark ms-2 d-none" style="font-size:.68rem;animation:pulse 1.5s infinite;">
+            <i class="fa fa-spinner fa-spin me-1"></i>HR data loading...
+          </span>
+        </h5>
+        <div class="d-flex align-items-center gap-2" style="flex-wrap:wrap;">
+          <!-- Status filter -->
+          <select id="tableStatusFilter" class="form-select form-select-sm" style="width:auto;min-width:140px;">
+            <option value="">All Statuses</option>
+            <option value="new">🔘 New</option>
+            <option value="interested">✅ Interested</option>
+            <option value="not-interested">❌ Not Interested</option>
+            <option value="on-hold">⏸ On Hold</option>
+            <option value="deal">🏆 Deal</option>
+          </select>
+          <!-- Region filter -->
+          <select id="tableRegionFilter" class="form-select form-select-sm" style="width:auto;min-width:160px;">
+            <option value="">All Regions</option>
+            {% for zone, states in region_groups.items() %}
+            <optgroup label="{{ zone }}">
+              {% for state in states %}
+              <option value="{{ state }}">{{ state }}</option>
+              {% endfor %}
+            </optgroup>
+            {% endfor %}
+          </select>
+          <!-- Industry filter (populated dynamically) -->
+          <select id="tableIndustryFilter" class="form-select form-select-sm" style="width:auto;min-width:160px;">
+            <option value="">All Industries</option>
+          </select>
+          <button onclick="clearTableFilters()" class="btn btn-sm btn-outline-secondary">
+            <i class="fa fa-xmark me-1"></i>Clear
+          </button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table id="companyTable" class="table table-hover w-100">
+          <thead><tr id="tableHead"></tr></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /tabData -->
+
+  <!-- ══════════════════ TAB: Debug Logs ══════════════════ -->
+  <div id="tabLogs" style="display:none;">
+
+    <!-- Live run log -->
+    <div class="section-card mb-4" style="background:#0f172a;border-color:#1e293b;">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h5 style="color:#94a3b8;margin:0;"><i class="fa fa-terminal me-2"></i>Live Run Log</h5>
+        <div class="d-flex gap-2 align-items-center">
+          <span id="logBadge2" class="badge bg-secondary">idle</span>
+          <button onclick="clearLog()" class="btn btn-sm btn-outline-secondary" style="font-size:.72rem;padding:2px 8px;">Clear</button>
+          <button onclick="loadFullLog()" class="btn btn-sm btn-outline-info" style="font-size:.72rem;padding:2px 8px;"><i class="fa fa-rotate-right me-1"></i>Reload</button>
+        </div>
+      </div>
+      <div id="logOutput" style="font-family:'Consolas','Fira Code',monospace;font-size:.78rem;color:#94a3b8;max-height:360px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;line-height:1.6;background:#0f172a;padding:4px 0;"></div>
+    </div>
+
+    <!-- scraper.log -->
+    <div class="section-card mb-4">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h5><i class="fa fa-file-lines me-2"></i>scraper.log (last run)</h5>
+        <button onclick="loadFullLog()" class="btn btn-sm btn-outline-primary" style="font-size:.72rem;padding:2px 8px;"><i class="fa fa-rotate-right me-1"></i>Refresh</button>
+      </div>
+      <pre id="scraperLogContent" style="font-size:.76rem;max-height:280px;overflow-y:auto;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px 14px;color:#374151;white-space:pre-wrap;word-break:break-all;">Loading...</pre>
+    </div>
+
+    <!-- Debug screenshots -->
+    <div class="section-card">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h5><i class="fa fa-image me-2"></i>Debug Screenshots</h5>
+        <button onclick="loadScreenshots()" class="btn btn-sm btn-outline-primary" style="font-size:.72rem;padding:2px 8px;"><i class="fa fa-rotate-right me-1"></i>Refresh</button>
+      </div>
+      <div id="screenshotGallery" class="row g-3">
+        <div class="col-12 text-muted" style="font-size:.83rem;">Loading screenshots...</div>
+      </div>
+    </div>
+
+  </div><!-- /tabLogs -->
+</div>
+
+<!-- Scripts -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+<script>
+const PALETTE = ['#0a66c2','#70b5f9','#16a34a','#d97706','#7c3aed','#db2777','#0891b2','#65a30d','#dc2626','#9333ea'];
+let dtInstance = null, charts = {};
+let logOffset = 0, logPollTimer = null;
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function showTab(tab) {
+  document.getElementById('tabData').style.display = tab === 'logs' ? 'none' : 'block';
+  document.getElementById('tabLogs').style.display = tab === 'logs' ? 'block' : 'none';
+  document.querySelectorAll('.nav-link').forEach(a => a.classList.remove('active'));
+  const map = { overview:'overview', charts:'charts', table:'table', logs:'logs' };
+  const idx = ['overview','charts','table','logs'].indexOf(tab);
+  document.querySelectorAll('.nav-link')[idx]?.classList.add('active');
+  if (tab === 'logs') { loadFullLog(); loadScreenshots(); }
+  if (tab !== 'logs' && tab !== 'overview') {
+    const el = document.getElementById(tab);
+    if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth' }), 50);
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function showLoader(v) {
+  document.getElementById('loader').style.display  = v ? 'block' : 'none';
+  if (!v) document.getElementById('tabData').style.display = 'block';
+}
+function showError(msg) {
+  const el = document.getElementById('errorBanner');
+  msg ? (el.textContent = msg, el.classList.remove('d-none')) : el.classList.add('d-none');
+}
+
+function getFilters() {
+  const regions = [...document.querySelectorAll('.region-cb:checked')].map(cb => cb.value);
+  const revenueMax   = parseInt(document.getElementById('cfgRevenueMax').value) || null;
+  const pullAll      = document.getElementById('chkPullAll')?.checked;
+  const maxCompanies = pullAll ? null : (parseInt(document.getElementById('cfgMaxCompanies').value) || null);
+  return {
+    min_headcount:      parseInt(document.getElementById('cfgHeadcount').value)  || 500,
+    min_revenue_crores: parseInt(document.getElementById('cfgRevenueMin').value) || 0,
+    max_revenue_crores: revenueMax,
+    max_companies:      maxCompanies,
+    regions,
+  };
+}
+
+function onPullAllToggle() {
+  const chk   = document.getElementById('chkPullAll');
+  const input = document.getElementById('cfgMaxCompanies');
+  const hint  = document.getElementById('maxCompaniesHint');
+  if (chk.checked) {
+    input.disabled = true;
+    input.value    = '';
+    if (hint) hint.textContent = 'No limit — will scrape all pages';
+  } else {
+    input.disabled = false;
+    input.focus();
+    if (hint) hint.textContent = '';
+  }
+}
+
+function onMaxCompaniesInput() {
+  const val  = parseInt(document.getElementById('cfgMaxCompanies').value);
+  const hint = document.getElementById('maxCompaniesHint');
+  const chk  = document.getElementById('chkPullAll');
+  if (chk) chk.checked = false;
+  if (hint && val > 0) hint.textContent = `Will stop after ${val} companies`;
+  else if (hint)       hint.textContent = '';
+}
+
+// Init state on load
+(function initMaxCompanies() {
+  const chk = document.getElementById('chkPullAll');
+  if (chk) onPullAllToggle();
+})();
+
+function selectAllRegions(state) {
+  document.querySelectorAll('.region-cb').forEach(cb => cb.checked = state);
+  syncZoneCheckboxes();
+}
+
+function selectZone(zoneId, state) {
+  document.querySelectorAll(`.region-cb[data-zone="${zoneId}"]`).forEach(cb => cb.checked = state);
+  syncZoneCheckboxes();
+}
+
+function toggleZone(zoneId) {
+  const el    = document.getElementById(zoneId);
+  const arrow = document.getElementById('arrow-' + zoneId);
+  const open  = el.style.display === 'block';
+  el.style.display    = open ? 'none' : 'block';
+  arrow.style.transform = open ? '' : 'rotate(180deg)';
+}
+
+function toggleZoneCheck(cb, zoneId) {
+  selectZone(zoneId, cb.checked);
+}
+
+function syncZoneCheckboxes() {
+  document.querySelectorAll('.zone-cb').forEach(zoneCb => {
+    const zoneId = zoneCb.dataset.zone;
+    const states = document.querySelectorAll(`.region-cb[data-zone="${zoneId}"]`);
+    const checked = [...states].filter(s => s.checked).length;
+    zoneCb.checked       = checked === states.length;
+    zoneCb.indeterminate = checked > 0 && checked < states.length;
+  });
+}
+
+// Auto-expand zones that have checked states on page load
+function expandCheckedZones() {
+  document.querySelectorAll('.zone-cb').forEach(zoneCb => {
+    const zoneId = zoneCb.dataset.zone;
+    const states = document.querySelectorAll(`.region-cb[data-zone="${zoneId}"]`);
+    if ([...states].some(s => s.checked)) toggleZone(zoneId);
+  });
+  syncZoneCheckboxes();
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+function buildChart(id, type, labels, values, label) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(ctx, {
+    type,
+    data: {
+      labels,
+      datasets: [{ label, data: values, backgroundColor: PALETTE,
+        borderColor: type === 'bar' ? PALETTE : '#fff',
+        borderWidth: type === 'bar' ? 0 : 2, borderRadius: type === 'bar' ? 6 : 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: type !== 'bar', position: 'bottom', labels: { font: { size: 10 }, boxWidth: 11, padding: 7 } },
+        tooltip: { callbacks: { label: c => ` ${c.formattedValue} companies` } }
+      },
+      scales: type === 'bar' ? {
+        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f0f0f0' } },
+        x: { grid: { display: false }, ticks: { maxRotation: 35, font: { size: 10 } } }
+      } : {}
+    }
+  });
+}
+
+// ── Table ─────────────────────────────────────────────────────────────────────
+// ── Table column filters ──────────────────────────────────────────────────────
+let _tableColumns = [];   // set in buildTable
+
+$.fn.dataTable.ext.search.push(function(settings, data) {
+  if (settings.nTable.id !== 'companyTable') return true;
+
+  const regionVal   = (document.getElementById('tableRegionFilter')   || {}).value || '';
+  const industryVal = (document.getElementById('tableIndustryFilter') || {}).value || '';
+  const statusVal   = (document.getElementById('tableStatusFilter')   || {}).value || '';
+
+  // +1 because first column is the expand button
+  const locIdx = _tableColumns.indexOf('Location')        + 1;
+  const indIdx = _tableColumns.indexOf('Industry')        + 1;
+  const in2Idx = _tableColumns.indexOf('Industry / Type') + 1;
+  const nameIdx= _tableColumns.indexOf('Company Name')    + 1;
+
+  const location = locIdx  > 0 ? (data[locIdx]  || '').toLowerCase() : '';
+  const industry = indIdx  > 0 ? (data[indIdx]  || '').toLowerCase()
+                 : in2Idx  > 0 ? (data[in2Idx]  || '').toLowerCase() : '';
+  const compName = nameIdx > 0 ? (data[nameIdx] || '') : '';
+
+  if (regionVal   && !location.includes(regionVal.toLowerCase()))   return false;
+  if (industryVal && !industry.includes(industryVal.toLowerCase())) return false;
+  if (statusVal   && getStatus(compName) !== statusVal)             return false;
+  return true;
+});
+
+function applyTableFilters() { if (dtInstance) dtInstance.draw(); }
+
+function clearTableFilters() {
+  document.getElementById('tableStatusFilter').value   = '';
+  document.getElementById('tableRegionFilter').value   = '';
+  document.getElementById('tableIndustryFilter').value = '';
+  if (dtInstance) dtInstance.draw();
+}
+
+function populateIndustryDropdown(rows, columns) {
+  const col = columns.includes('Industry') ? 'Industry' : 'Industry / Type';
+  const industries = [...new Set(rows.map(r => (r[col]||'').trim()).filter(Boolean))].sort();
+  const sel = document.getElementById('tableIndustryFilter');
+  while (sel.options.length > 1) sel.remove(1);
+  industries.forEach(ind => {
+    const opt = document.createElement('option');
+    opt.value = ind; opt.textContent = ind;
+    sel.appendChild(opt);
+  });
+}
+
+// ── CRM Status engine (persisted in localStorage) ────────────────────────────
+const STATUS_KEY = 'li_company_status';
+const STATUS_CONFIG = {
+  'new':             { label: '🔘 New',           cls: 'status-new'           },
+  'interested':      { label: '✅ Interested',     cls: 'status-interested'    },
+  'not-interested':  { label: '❌ Not Interested', cls: 'status-not-interested'},
+  'on-hold':         { label: '⏸ On Hold',        cls: 'status-on-hold'       },
+  'deal':            { label: '🏆 Deal',           cls: 'status-deal'          },
+};
+
+function loadStatuses() {
+  try { return JSON.parse(localStorage.getItem(STATUS_KEY) || '{}'); }
+  catch { return {}; }
+}
+function saveStatus(key, value) {
+  const all = loadStatuses();
+  all[key] = value;
+  localStorage.setItem(STATUS_KEY, JSON.stringify(all));
+}
+function getStatus(key) {
+  return loadStatuses()[key] || 'new';
+}
+
+function buildStatusSelect(companyKey, idx) {
+  const current = getStatus(companyKey);
+  const cfg     = STATUS_CONFIG[current];
+  const options = Object.entries(STATUS_CONFIG).map(([val, c]) =>
+    `<option value="${val}" ${val === current ? 'selected' : ''}>${c.label}</option>`
+  ).join('');
+  // Use data-row-idx instead of CSS.escape to avoid special char issues
+  return `<select class="status-select ${cfg.cls}"
+                  data-row-idx="${idx}"
+                  onchange="onStatusChange(this)">
+            ${options}
+          </select>`;
+}
+
+// Map from row index -> company key (built during buildTable)
+const ROW_KEY_MAP = {};
+
+function onStatusChange(sel) {
+  const idx = parseInt(sel.dataset.rowIdx);
+  const key = ROW_KEY_MAP[idx];
+  if (!key) return;
+  const val = sel.value;
+  saveStatus(key, val);
+  Object.values(STATUS_CONFIG).forEach(c => sel.classList.remove(c.cls));
+  sel.classList.add(STATUS_CONFIG[val].cls);
+  const filterVal = (document.getElementById('tableStatusFilter')||{}).value;
+  if (filterVal) dtInstance && dtInstance.draw();
+}
+
+// ── Global HR data store — keyed by row index, populated during buildTable
+const HR_DATA = {};
+
+function buildTable(rows, columns) {
+  if (dtInstance) { dtInstance.destroy(); dtInstance = null; }
+
+  // Separate display columns from HR columns
+  const hrColPattern = /^HR\d+_(Name|Title|Profile)$/;
+  const displayCols  = columns.filter(c => !hrColPattern.test(c));
+  _tableColumns = displayCols;   // expose for filter function
+
+  // Build header
+  const head = document.getElementById('tableHead');
+  head.innerHTML = '';
+  const thExp = document.createElement('th');
+  thExp.style.cssText = 'width:32px;padding:8px 4px;';
+  head.appendChild(thExp);
+  displayCols.forEach(c => {
+    const th = document.createElement('th');
+    th.textContent = c;
+    head.appendChild(th);
+  });
+  // Status column header
+  const thStatus = document.createElement('th');
+  thStatus.textContent = 'Status';
+  thStatus.style.minWidth = '140px';
+  head.appendChild(thStatus);
+
+  // Build body — ONLY data rows, no HR rows
+  const body = document.getElementById('tableBody');
+  body.innerHTML = '';
+  Object.keys(HR_DATA).forEach(k => delete HR_DATA[k]); // clear stale data
+  Object.keys(ROW_KEY_MAP).forEach(k => delete ROW_KEY_MAP[k]); // clear key map
+
+  rows.forEach((row, idx) => {
+    // Collect HR contacts for this row
+    const contacts = [];
+    for (let n = 1; n <= 8; n++) {
+      const name    = (row[`HR${n}_Name`]    || '').trim();
+      const title   = (row[`HR${n}_Title`]   || '').trim();
+      const profile = (row[`HR${n}_Profile`] || '').trim();
+      if (name || profile) contacts.push({ name, title, profile });
+    }
+    HR_DATA[idx] = contacts;
+
+    const tr = document.createElement('tr');
+    tr.dataset.hrIdx = idx;
+
+    // Expand button
+    const tdExp = document.createElement('td');
+    tdExp.style.cssText = 'text-align:center;padding:6px 4px;';
+    tdExp.innerHTML = `<button class="hr-expand-btn" onclick="toggleHR(this)" title="Show HR Contacts">
+      <i class="fa fa-chevron-right" style="font-size:.7rem;"></i>
+    </button>`;
+    tr.appendChild(tdExp);
+
+    displayCols.forEach(col => {
+      const td  = document.createElement('td');
+      const val = (row[col] || '').toString().trim();
+      if (col === 'LinkedIn URL' && val) {
+        td.innerHTML = `<a href="${val}" target="_blank" class="btn-linkedin"><i class="fab fa-linkedin"></i> View</a>`;
+      } else if (col === 'Headcount' && val) {
+        td.innerHTML = `<span class="headcount-badge"><i class="fa fa-users me-1"></i>${val}</span>`;
+      } else if (col === 'Revenue') {
+        td.innerHTML = val
+          ? `<span class="revenue-badge"><i class="fa fa-indian-rupee-sign me-1"></i>${val}</span>`
+          : `<span class="revenue-na">N/A</span>`;
+      } else {
+        td.textContent = val;
+      }
+      tr.appendChild(td);
+    });
+
+    // Status action column (last)
+    const tdStatus = document.createElement('td');
+    const companyKey = (row['Company Name'] || row['LinkedIn URL'] || String(idx)).trim();
+    ROW_KEY_MAP[idx] = companyKey;
+    tdStatus.innerHTML = buildStatusSelect(companyKey, idx);
+    tr.appendChild(tdStatus);
+    body.appendChild(tr);
+  });
+
+  // Init DataTables on the clean table (no HR rows in DOM)
+  // Sort by "Fetched At" column descending (newest first), fall back to col 1
+  const fetchedColIdx = displayCols.indexOf('Fetched At');
+  const defaultOrder  = fetchedColIdx >= 0
+      ? [[fetchedColIdx + 1, 'desc']]   // +1 for the expand chevron col
+      : [[1, 'asc']];
+
+  dtInstance = $('#companyTable').DataTable({
+    pageLength: 25, lengthMenu: [10,25,50,100], order: defaultOrder,
+    dom: "<'row mb-3'<'col-sm-6'l><'col-sm-6 text-end'B>>" +
+         "<'row'<'col-sm-12'f>><'row'<'col-sm-12'tr>>" +
+         "<'row mt-3'<'col-sm-5'i><'col-sm-7'p>>",
+    buttons: [
+      { extend:'excelHtml5', text:'<i class="fa fa-file-excel me-1"></i> Excel', className:'btn btn-sm btn-success',
+        exportOptions: { columns: ':not(:first-child)' } },
+      { extend:'csvHtml5',   text:'<i class="fa fa-file-csv me-1"></i> CSV',   className:'btn btn-sm btn-secondary',
+        exportOptions: { columns: ':not(:first-child)' } },
+      { extend:'print',      text:'<i class="fa fa-print me-1"></i> Print',    className:'btn btn-sm btn-outline-primary',
+        exportOptions: { columns: ':not(:first-child)' } },
+    ],
+    language: { search: '', searchPlaceholder: 'Search companies...' },
+    columnDefs: [
+      { orderable: false, targets: [0, displayCols.length + 1] },  // expand + status cols
+      { targets: '_all', defaultContent: '-' },
+      // Narrow the Fetched At column
+      ...(fetchedColIdx >= 0 ? [{ width: '120px', targets: fetchedColIdx + 1 }] : [])
+    ]
+  });
+
+  // Close all injected HR rows on every DataTables redraw (sort/page/search)
+  $('#companyTable').on('draw.dt', () => {
+    document.querySelectorAll('.hr-row-injected').forEach(r => r.remove());
+  });
+
+  // Populate the industry dropdown from current data
+  populateIndustryDropdown(rows, displayCols);
+}
+
+function toggleHR(btn) {
+  const tr      = btn.closest('tr');
+  const idx     = parseInt(tr.dataset.hrIdx);
+  const icon    = btn.querySelector('i');
+  const existingHR = tr.nextElementSibling;
+
+  // If already open — close it
+  if (existingHR && existingHR.classList.contains('hr-row-injected')) {
+    existingHR.remove();
+    icon.className = 'fa fa-chevron-right';
+    icon.style.fontSize = '.7rem';
+    return;
+  }
+
+  // Build HR row and inject right after the data row
+  const contacts = HR_DATA[idx] || [];
+  const colCount = tr.children.length;
+
+  const hrTr = document.createElement('tr');
+  hrTr.className = 'hr-row hr-row-injected';
+
+  const hrTd = document.createElement('td');
+  hrTd.colSpan = colCount;
+
+  if (contacts.length) {
+    const cards = contacts.map(c => {
+      const initials = c.name
+        ? c.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+        : 'HR';
+      return `<div class="hr-card">
+        <div class="hr-avatar">${initials}</div>
+        <div>
+          <div class="hr-name">${c.name || 'HR Contact'}</div>
+          <div class="hr-title">${c.title || ''}</div>
+          ${c.profile
+            ? `<a href="${c.profile}" target="_blank" class="hr-link">
+                <i class="fab fa-linkedin"></i> View Profile</a>`
+            : ''}
+        </div>
+      </div>`;
+    }).join('');
+    hrTd.innerHTML = `<div class="hr-panel">
+      <div style="width:100%;font-size:.72rem;font-weight:600;color:#6b7280;margin-bottom:6px;">
+        <i class="fa fa-user-tie me-1"></i> HR Contacts (${contacts.length})
+      </div>${cards}</div>`;
+  } else {
+    hrTd.innerHTML = `<div class="hr-panel">
+      <span class="hr-no-contacts">
+        <i class="fa fa-circle-info me-1"></i>
+        No HR contacts found — run the scraper to populate this data.
+      </span></div>`;
+  }
+
+  hrTr.appendChild(hrTd);
+  tr.insertAdjacentElement('afterend', hrTr);
+  icon.className = 'fa fa-chevron-down';
+  icon.style.fontSize = '.7rem';
+}
+
+// ── Load data ─────────────────────────────────────────────────────────────────
+function loadData(filepath, demo = false) {
+  showLoader(true); showError('');
+  document.getElementById('demoBanner').classList.add('d-none');
+  let url = '/api/data';
+  if (demo)          url += '?demo=1';
+  else if (filepath) url += `?file=${encodeURIComponent(filepath)}`;
+  fetch(url).then(r => r.json()).then(data => {
+    if (data.error) { showError(data.error); showLoader(false); return; }
+    showLoader(false);
+    const { rows, stats, columns } = data;
+    if (!rows.length) { showLoader(false); return; }
+    if (data.demo) document.getElementById('demoBanner').classList.remove('d-none');
+    document.getElementById('statTotal').textContent     = rows.length.toLocaleString();
+    document.getElementById('statFile') && (document.getElementById('statFile').textContent = data.file || '-');
+    const inds = new Set(rows.map(r => r['Industry'] || r['Industry / Type']).filter(Boolean));
+    const withHC  = rows.filter(r => r['Headcount'] && r['Headcount'] !== '-').length;
+    const withRev = rows.filter(r => r['Revenue']   && r['Revenue']   !== '-' && r['Revenue'] !== 'N/A').length;
+    document.getElementById('statIndustries').textContent = inds.size  || '-';
+    document.getElementById('statHeadcount') && (document.getElementById('statHeadcount').textContent = withHC  || '-');
+    document.getElementById('statRevenue')   && (document.getElementById('statRevenue').textContent   = withRev || '-');
+    if (stats.industry_chart)  buildChart('chartIndustry',  'doughnut', stats.industry_chart.labels,  stats.industry_chart.values,  'Companies');
+    if (stats.location_chart)  buildChart('chartLocation',  'bar',      stats.location_chart.labels,  stats.location_chart.values,  'Companies');
+    if (stats.headcount_chart) buildChart('chartHeadcount', 'bar',      stats.headcount_chart.labels, stats.headcount_chart.values, 'Companies');
+    buildTable(rows, columns);
+  }).catch(err => { showError('Failed to load: ' + err.message); showLoader(false); });
+}
+
+// ── Log terminal ──────────────────────────────────────────────────────────────
+function colorClass(line) {
+  const l = line.toLowerCase();
+  if (l.includes('error') || l.includes('traceback')) return 'color:#fca5a5';
+  if (l.includes('warning'))                           return 'color:#fcd34d';
+  if (l.includes('saved') || l.includes('done'))       return 'color:#86efac';
+  return 'color:#7dd3fc';
+}
+
+function appendLog(lines) {
+  const out = document.getElementById('logOutput');
+  lines.forEach(line => {
+    const div = document.createElement('div');
+    div.style.cssText = colorClass(line);
+    div.textContent = line;
+    out.appendChild(div);
+  });
+  out.scrollTop = out.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('logOutput').innerHTML = '';
+  logOffset = 0;
+}
+
+function loadFullLog() {
+  // Load scraper.log (persistent log)
+  fetch('/api/logs/scraper').then(r => r.json()).then(data => {
+    const pre = document.getElementById('scraperLogContent');
+    pre.textContent = data.content || '(No log yet — run the scraper first)';
+    pre.scrollTop = pre.scrollHeight;
+  });
+  // Also refresh live log
+  fetch(`/api/scraper/log?offset=0`).then(r => r.json()).then(data => {
+    if (data.lines.length) {
+      document.getElementById('logOutput').innerHTML = '';
+      appendLog(data.lines);
+      logOffset = data.offset;
+    }
+  });
+}
+
+function loadScreenshots() {
+  fetch('/api/debug/screenshots').then(r => r.json()).then(shots => {
+    const gallery = document.getElementById('screenshotGallery');
+    if (!shots.length) {
+      gallery.innerHTML = '<div class="col-12 text-muted" style="font-size:.83rem;">No debug screenshots yet. Run the scraper to generate them.</div>';
+      return;
+    }
+    gallery.innerHTML = shots.map(s => `
+      <div class="col-md-6 col-lg-4">
+        <div class="card border" style="border-radius:10px;overflow:hidden;">
+          <a href="${s.url}" target="_blank">
+            <img src="${s.url}" class="card-img-top" style="width:100%;height:200px;object-fit:cover;background:#f1f5f9;" loading="lazy" />
+          </a>
+          <div class="card-body p-2">
+            <div style="font-size:.75rem;font-weight:600;color:var(--text);">${s.name}</div>
+            <div style="font-size:.68rem;color:var(--muted);">${s.size_kb} KB &bull; ${new Date(s.modified*1000).toLocaleTimeString()}</div>
+            <a href="${s.url}" target="_blank" class="btn btn-sm btn-outline-primary mt-1" style="font-size:.7rem;padding:2px 8px;">
+              <i class="fa fa-expand me-1"></i>Open full size
+            </a>
+          </div>
+        </div>
+      </div>`).join('');
+  });
+}
+
+function setRunStatus(status) {
+  const badge   = document.getElementById('logBadge2');
+  const runBtn  = document.getElementById('btnRun');
+  const stopBtn = document.getElementById('btnStop');
+  const statusEl= document.getElementById('runStatus');
+  const hrBadge = document.getElementById('hrLoadingBadge');
+
+  const map = {
+    running: { badge:'bg-warning text-dark', label:'Running...', btnTxt:'<i class="fa fa-spinner fa-spin"></i> Running...', statusTxt:'Scraper is running...', showStop:true  },
+    done:    { badge:'bg-success',           label:'Done',       btnTxt:'<i class="fa fa-play"></i> Run Scraper',           statusTxt:'Completed successfully', showStop:false },
+    error:   { badge:'bg-danger',            label:'Error',      btnTxt:'<i class="fa fa-play"></i> Run Scraper',           statusTxt:'Finished with errors',   showStop:false },
+    idle:    { badge:'bg-secondary',         label:'Idle',       btnTxt:'<i class="fa fa-play"></i> Run Scraper',           statusTxt:'',                       showStop:false },
+  };
+  const s = map[status] || map.idle;
+  if (badge)   { badge.className = 'badge ' + s.badge; badge.textContent = s.label; }
+  runBtn.innerHTML  = s.btnTxt;
+  runBtn.disabled   = (status === 'running');
+  stopBtn.disabled  = !s.showStop;
+  stopBtn.style.opacity = s.showStop ? '1' : '0.4';
+  stopBtn.style.cursor  = s.showStop ? 'pointer' : 'not-allowed';
+  statusEl.className         = 'runStatus ' + (status !== 'idle' ? status : '');
+  statusEl.textContent       = s.statusTxt;
+  statusEl.style.display     = s.statusTxt ? 'block' : 'none';
+  // Show HR loading badge while scraper runs
+  if (hrBadge) hrBadge.classList.toggle('d-none', status !== 'running');
+}
+
+let dataRefreshTimer = null;
+
+function pollLog() {
+  fetch(`/api/scraper/log?offset=${logOffset}`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.lines.length) { appendLog(data.lines); logOffset = data.offset; }
+    });
+
+  fetch('/api/scraper/status')
+    .then(r => r.json())
+    .then(data => {
+      setRunStatus(data.status);
+      if (data.status === 'running') {
+        logPollTimer = setTimeout(pollLog, 1500);
+        // Reload table data every 30s to pick up HR checkpoint saves
+        if (!dataRefreshTimer) {
+          dataRefreshTimer = setInterval(() => loadData(''), 30000);
+        }
+      } else {
+        clearTimeout(logPollTimer);
+        clearInterval(dataRefreshTimer);
+        dataRefreshTimer = null;
+        if (data.status === 'done' || data.status === 'error') {
+          loadFullLog();
+          loadScreenshots();
+          if (data.status === 'done') {
+            setTimeout(() => { loadData(''); showTab('overview'); }, 1200);
+          }
+        }
+      }
+    });
+}
+
+// ── Scraper controls ──────────────────────────────────────────────────────────
+// ── LinkedIn Connection ──────────────────────────────────────────────────────
+let _connectPoll = null;
+
+function setLinkedInStatus(state, msg) {
+  const btn = document.getElementById('btnConnect');
+  const el  = document.getElementById('linkedinStatus');
+  const icons = { checking:'fa-spinner fa-spin', connected:'fa-check-circle', error:'fa-exclamation-circle', idle:'fa-linkedin-square' };
+  const colors= { checking:'#f0ad4e', connected:'#28a745', error:'#dc3545', idle:'#fff' };
+  btn.innerHTML = `<i class="fa ${icons[state]||icons.idle}"></i> ${
+    state==='connected' ? 'LinkedIn Connected' : state==='checking' ? 'Connecting...' : 'Connect to LinkedIn'
+  }`;
+  btn.style.background = state==='connected' ? '#1a7f3c' : '#0a66c2';
+  btn.disabled = (state === 'checking' || state === 'connected');
+  if (el) { el.textContent = msg||''; el.style.color = colors[state]||'#aaa'; }
+  const controls = document.getElementById('scraperControls');
+  if (controls) controls.style.display = (state === 'connected') ? 'block' : 'none';
+}
+
+function connectLinkedIn() {
+  setLinkedInStatus('checking', 'Launching Chrome...');
+  fetch('/api/chrome/launch', { method:'POST' })
+    .then(r => r.json())
+    .then(d => {
+      if (!d.ok) { setLinkedInStatus('error', d.error||'Failed to launch Chrome.'); return; }
+      setLinkedInStatus('checking', 'Chrome opened — please log in to LinkedIn...');
+      _pollLinkedInStatus();
+    })
+    .catch(() => setLinkedInStatus('error', 'Could not reach server.'));
+}
+
+function _pollLinkedInStatus() {
+  if (_connectPoll) clearInterval(_connectPoll);
+  _connectPoll = setInterval(() => {
+    fetch('/api/chrome/status')
+      .then(r => r.json())
+      .then(d => {
+        if (d.connected && d.linkedin) {
+          clearInterval(_connectPoll);
+          setLinkedInStatus('connected', 'Ready to scrape!');
+        } else if (d.connected) {
+          setLinkedInStatus('checking', 'Chrome connected — waiting for LinkedIn login...');
+        } else {
+          setLinkedInStatus('checking', 'Waiting for Chrome...');
+        }
+      });
+  }, 2500);
+}
+
+// Check status on page load
+(function checkInitialLinkedIn() {
+  fetch('/api/chrome/status')
+    .then(r => r.json())
+    .then(d => {
+      if (d.connected && d.linkedin) setLinkedInStatus('connected', 'Ready to scrape!');
+      else if (d.connected)          setLinkedInStatus('checking', 'Chrome open — waiting for LinkedIn login...');
+    })
+    .catch(()=>{});
+})();
+
+function runScraper() {
+  const filters = getFilters();
+  if (!filters.regions.length) { alert('Please select at least one region.'); return; }
+  clearLog();
+  setRunStatus('running');
+  showTab('logs');   // auto-switch to debug logs tab
+  fetch('/api/scraper/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(filters)
+  }).then(r => r.json()).then(data => {
+    if (!data.ok) { setRunStatus('error'); appendLog(['ERROR: ' + data.error]); return; }
+    appendLog([`Scraper started (PID ${data.pid}) ...`, '']);
+    logPollTimer = setTimeout(pollLog, 1500);
+  }).catch(err => { setRunStatus('error'); appendLog(['Failed to start: ' + err.message]); });
+}
+
+function stopScraper() {
+  fetch('/api/scraper/stop', { method: 'POST' }).then(r => r.json()).then(data => {
+    appendLog([data.message || data.error]);
+    setRunStatus('idle');
+  });
+}
+
+// ── File upload ───────────────────────────────────────────────────────────────
+function handleUpload(file) {
+  if (!file) return;
+  document.getElementById('uploadProgress').classList.remove('d-none');
+  const fd = new FormData();
+  fd.append('file', file);
+  fetch('/api/upload', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('uploadProgress').classList.add('d-none');
+      if (data.error) { showError(data.error); return; }
+      const picker = document.getElementById('filePicker');
+      const opt = new Option(`${data.name} (${data.size_kb} KB)`, data.path, true, true);
+      picker.add(opt, 0); picker.value = data.path;
+      loadData(data.path);
+    });
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  const picker = document.getElementById('filePicker');
+  loadData(picker.value || '');
+
+  picker.addEventListener('change', () => loadData(picker.value));
+  document.getElementById('btnRefresh').addEventListener('click', () => loadData(picker.value));
+  document.getElementById('fileUpload').addEventListener('change', e => handleUpload(e.target.files[0]));
+
+  // Expand zones that have pre-checked states
+  expandCheckedZones();
+
+  // Sync zone header checkboxes when any state checkbox changes
+  document.querySelectorAll('.region-cb').forEach(cb => cb.addEventListener('change', syncZoneCheckboxes));
+
+  // Sidebar nav highlight
+  document.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', () => {
+      document.querySelectorAll('.nav-link').forEach(a => a.classList.remove('active'));
+      link.classList.add('active');
+    });
+  });
+
+  // Table region + industry + status filters
+  document.getElementById('tableStatusFilter').addEventListener('change', applyTableFilters);
+  document.getElementById('tableRegionFilter').addEventListener('change', applyTableFilters);
+  document.getElementById('tableIndustryFilter').addEventListener('change', applyTableFilters);
+
+  // Check if scraper is already running on load
+  fetch('/api/scraper/status').then(r => r.json()).then(data => {
+    if (data.status === 'running') {
+      setRunStatus('running');
+      logPollTimer = setTimeout(pollLog, 500);
+    }
+  });
+});
+</script>
+</body>
+</html>
